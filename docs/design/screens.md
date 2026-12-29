@@ -33,7 +33,8 @@ A **link** is a saved source→target pair (e.g. Spotify "Late Night Jazz" → Y
 | `(tabs)/settings/connections.tsx` | Connections | push |
 | `onboarding.tsx` | Onboarding | full screen, no header |
 | `connect/youtube-music.tsx` | YouTube Music method chooser + cookie paste | modal (Sheet tall on mobile, Modal on wide) |
-| `auth/callback.tsx` | OAuth redirect handler (Spotify PKCE, Google). Shows a spinner and "Finishing sign-in…", then `router.replace` to the `returnTo` param | full screen |
+| `oauth/spotify.tsx` | Spotify PKCE redirect landing (web). Shows a spinner and "Finishing sign-in…", then `router.replace` to the `returnTo` param | full screen |
+| `oauth/google.tsx` | Google redirect landing; on native, also the HTTPS bounce back to `playlister://` (see `docs/providers/youtube-music.md`). Same spinner UI | full screen |
 | `transfer/_layout.tsx` | Wizard stack + `TransferDraftContext` | modal stack |
 | `transfer/index.tsx` | Step 1: Source service | push |
 | `transfer/playlist.tsx` | Step 2: Source playlist or Apple link | push |
