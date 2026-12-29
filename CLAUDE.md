@@ -13,7 +13,7 @@ Copy/sync playlists between Spotify, YouTube Music and Apple Music. Web (Netlify
 
 ## Workflow
 - One GitHub issue → one branch `feat/<issue#>-<slug>` (or `fix/`, `chore/`, `docs/`) → one PR whose body contains `Closes #<issue#>`.
-- Conventional Commits (`feat(core): …`, `fix(app): …`, `ci: …`, `docs: …`).
+- Gitmoji + Conventional Commits: `<gitmoji> <type>(<scope>): <subject>`, e.g. `✨ feat(core): add ISRC matching`, `🐛 fix(app): …`, `💚 ci: …`, `📝 docs: …`, `♻️ refactor: …`, `✅ test: …`, `🔧 chore: …`, `⬆️ chore(deps): …`, `🎨 style: …`, `⚡️ perf: …`. Use the unicode emoji, not `:shortcode:`. PR titles follow the same format.
 - Before opening a PR: `yarn turbo run lint typecheck test` must pass.
 - Follow the issue's numbered steps exactly; if a step is wrong or ambiguous, note it in the PR description instead of improvising large changes.
 - Never commit secrets, tokens, cookies or keystores. Config goes in `.env.example` with placeholder values.
