@@ -67,8 +67,10 @@ Only install needed: Yarn via Corepack (`npm i -g corepack && corepack enable`) 
 ## Status
 - [x] Phase 0 — repo, Yarn 4, labels, milestones (2026-12-29)
 - [x] Phase 1a — Tech Lead (PR #2) + Designer (PR #1) docs
-- [ ] Phase 1b — PM roadmap + issues (in progress)
+- [x] Phase 1b — PM roadmap (PR #65) + issues #3–#64 (M0 #3–#29, M1 #30–#46, M2 #47–#58, M3 #59–#64)
+- [ ] Checkpoint: user reviews PRs #1, #2, #65 → squash-merge with gitmoji titles
+- [ ] Phase 2 — engineers: wave 1 #3 · wave 2 #4 #14 #26 · wave 3 #5 #6 #10 #11 #15 #16 #23 #29
 - [x] Human setup: GCP project `playlister-54e276` (YouTube API on), Netlify site `playlister-app`, Spotify app; repo vars `NETLIFY_SITE_ID`, `EXPO_PUBLIC_SPOTIFY_CLIENT_ID`
-- [ ] Human setup: `NETLIFY_AUTH_TOKEN` secret, Android keystore secrets, Google OAuth client (M2)
-- [ ] Checkpoint review
+- [x] Human setup: `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`, Android keystore secrets, `WEB_ORIGIN` variable
+- [ ] Human setup: Google OAuth client (#47, M2), required CI check (#29)
 - [ ] Phase 2 — engineering
