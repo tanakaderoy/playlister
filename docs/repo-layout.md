@@ -22,15 +22,14 @@ playlister/
 │     ├─ plugins/withAndroidRelease.js
 │     └─ src/
 │        ├─ app/                      # expo-router routes
-│        │  ├─ _layout.tsx
-│        │  ├─ index.tsx              # home: connections + recent syncs
-│        │  ├─ connect/{spotify,youtube,apple}.tsx
+│        │  ├─ _layout.tsx           # full route map: docs/design/screens.md
+│        │  ├─ onboarding.tsx
+│        │  ├─ (tabs)/                # _layout, index (home), history/{index,[linkId]}, settings/{index,connections}
+│        │  ├─ connect/youtube-music.tsx  # cookie paste / Google fallback chooser
 │        │  ├─ oauth/spotify.tsx      # redirect landing (web)
 │        │  ├─ oauth/google.tsx       # redirect landing + native bounce
-│        │  ├─ sync/new.tsx           # pick source/target
-│        │  ├─ sync/[jobId].tsx       # progress + review
-│        │  ├─ history.tsx
-│        │  └─ settings.tsx
+│        │  ├─ transfer/              # wizard: _layout, index, playlist, target, destination, confirm
+│        │  └─ job/[jobId]/           # index (progress), review, result
 │        ├─ auth/                     # spotify.ts, google.ts, ytCookie.ts
 │        ├─ storage/                  # secureStore.native.ts, secureStore.web.ts, dataStore.ts
 │        ├─ sync/                     # useJobRunner.ts, providers.ts (wires core providers)
