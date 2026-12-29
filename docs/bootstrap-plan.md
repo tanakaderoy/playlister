@@ -36,7 +36,7 @@ Decisions made:
 ### Phase 0 — repo bootstrap (me)
 1. `git init`, `.gitignore`, `README.md` stub, `CLAUDE.md` (conventions: TS strict, Yarn 4 workspaces + Turbo, Biome, Conventional Commits, one PR per issue, "Closes #N").
 2. `gh repo create tanakaderoy/playlister --public --source . --push`.
-3. Create labels (`area:core|app|ui|functions|ci`, `type:feature|chore|docs`, `size:S|M|L`, `agent:sonnet-ready`) and milestones (M0 Foundation, M1 Spotify↔YouTube, M2 Apple Music import, M3 Release polish).
+3. Create labels (`area:core|app|ui|functions|ci`, `type:feature|chore|docs`, `size:S|M|L`, `agent:sonnet-ready`) and milestones (M0 Foundation, M1 Spotify + Apple Music import, M2 YouTube Music, M3 Release polish — reordered 2026-12-29: Spotify first).
 
 ### Phase 1 — planning agents
 Run **Tech Lead** and **Designer** in parallel (Opus, background), then **PM** once both finish (it needs their docs). Each commits its docs on a branch and opens a PR I review/merge.
@@ -66,6 +66,9 @@ Only install needed: Yarn via Corepack (`npm i -g corepack && corepack enable`) 
 
 ## Status
 - [x] Phase 0 — repo, Yarn 4, labels, milestones (2026-12-29)
-- [ ] Phase 1 — Tech Lead + Designer docs (in progress), then PM issues
+- [x] Phase 1a — Tech Lead (PR #2) + Designer (PR #1) docs
+- [ ] Phase 1b — PM roadmap + issues (in progress)
+- [x] Human setup: GCP project `playlister-54e276` (YouTube API on), Netlify site `playlister-app`, Spotify app; repo vars `NETLIFY_SITE_ID`, `EXPO_PUBLIC_SPOTIFY_CLIENT_ID`
+- [ ] Human setup: `NETLIFY_AUTH_TOKEN` secret, Android keystore secrets, Google OAuth client (M2)
 - [ ] Checkpoint review
 - [ ] Phase 2 — engineering
