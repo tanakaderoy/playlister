@@ -27,7 +27,7 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <ThemeProvider mode="system">
-      {/* TODO(#16): wrap in `ToastProvider` once `@playlister/ui` exports it. */}
+      {/* TODO(#18): wrap in `ToastProvider` once `@playlister/ui` exports it. */}
       <RootStack />
     </ThemeProvider>
   );
