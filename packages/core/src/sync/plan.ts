@@ -17,6 +17,8 @@ export interface BuildSyncPlanInput {
   removeDuplicates: boolean;
   /** D24: left over from an interrupted run. */
   pendingReinserts?: SyncPlan['reinserts'];
+  /** Tracks in the target that the running job put there; they were not already present. */
+  ownAdds?: ReadonlySet<string>;
 }
 
 interface Removals {
@@ -137,8 +139,8 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
     // A cached match was already shown for review in an earlier sync; don't ask again once added.
     const settled = match.method === 'manual' || (match.method === 'cache' && present.has(id));
     if (match.confidence === 'medium' && !settled) flagged.push(match);
-    if (present.has(id)) alreadyPresent += 1;
-    else toAdd.add(id);
+    if (!present.has(id)) toAdd.add(id);
+    else if (!input.ownAdds?.has(id)) alreadyPresent += 1;
   }
   unmatched.push(...Object.values(matches).filter((m) => m.reason === 'unplayable'));
 
