@@ -23,6 +23,10 @@ Root scripts:
 - `yarn check`: lint, format check, typecheck and tests
 - `yarn format`: apply lint fixes and formatting
 
+## Testing
+
+Before a release, run the [manual end-to-end test checklist](docs/testing/e2e-checklist.md).
+
 ## License
 
 MIT
