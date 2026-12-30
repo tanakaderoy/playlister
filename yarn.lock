@@ -3655,12 +3655,14 @@ __metadata:
     "@types/react": "npm:19.3.4"
     react: "npm:19.3.0"
     react-native: "npm:0.88.2"
+    react-native-safe-area-context: "npm:5.11.1"
     vite: "npm:8.4.6"
     vitest: "npm:5.1.2"
   peerDependencies:
     "@expo/vector-icons": "*"
     react: "*"
     react-native: "*"
+    react-native-safe-area-context: "*"
   languageName: unknown
   linkType: soft
 
@@ -12100,7 +12102,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-safe-area-context@npm:~5.11.1":
+"react-native-safe-area-context@npm:5.11.1, react-native-safe-area-context@npm:~5.11.1":
   version: 5.11.1
   resolution: "react-native-safe-area-context@npm:5.11.1"
   peerDependencies:
