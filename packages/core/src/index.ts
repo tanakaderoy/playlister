@@ -11,6 +11,8 @@ export * from './providers/apple-music';
 export * from './providers/apple-music/map';
 export * from './providers/apple-music/url';
 export * from './providers/fake';
+export * from './providers/spotify';
+export * from './providers/spotify/map';
 export type * from './providers/types';
 export type * from './storage';
 export * from './storage/matchCache';

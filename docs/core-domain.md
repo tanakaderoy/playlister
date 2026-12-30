@@ -213,7 +213,7 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 ### 4.1 Normalization (`match/normalize.ts`)
 
 `normalizeText(s)` — applied to titles, artists, albums, playlist names:
-1. `s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')` (strip Latin-style diacritics only, so `が` stays distinct from `か` and Indic vowel signs survive), lowercase.
+1. `normalize('NFKD')`, strip combining marks (U+0300–036F) that follow a Latin or Greek letter, `normalize('NFC')` (so `й` stays distinct from `и`, `が` from `か`, and Indic vowel signs survive), lowercase.
 2. Replace `&` → ` and `, `+` → ` and `, `’` / `‘` / `` ` `` → `'`, then remove `'`.
 3. Replace any char not `[\p{L}\p{N}\p{M}]` with a space, drop marks that follow no letter or number (e.g. emoji variation selectors); collapse whitespace; trim. The result may be `''`.
 
@@ -232,7 +232,7 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 - Split each entry on `,`, ` & `, ` and `, ` x `, ` feat. `, ` ft. `; YouTube: strip trailing ` - Topic`, `VEVO` suffix (`/vevo$/i`), `official`.
 - `normalizeText`, drop leading `the `, dedupe, keep order (primary first).
 
-`normalizePlaylistName(name)` = `normalizeText(name)` (used for find-by-name; exact equality).
+`normalizePlaylistName(name)` = `normalizeText(name)`, or the trimmed, lowercased raw name when that is empty (e.g. an emoji-only name) (used for find-by-name; exact equality).
 
 ### 4.2 Scoring (`match/score.ts`)
 

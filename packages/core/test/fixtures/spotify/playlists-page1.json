@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "id": "plRoad1",
+      "name": "Road Trip!",
+      "description": "",
+      "owner": {
+        "id": "testuser"
+      },
+      "collaborative": false,
+      "public": false,
+      "images": [
+        {
+          "url": "https://img.example/road.jpg"
+        }
+      ],
+      "external_urls": {
+        "spotify": "https://open.spotify.com/playlist/plRoad1"
+      },
+      "snapshot_id": "snap-plRoad1",
+      "items": {
+        "total": 3
+      }
+    },
+    {
+      "id": "plOther1",
+      "name": "Road Trip",
+      "description": "",
+      "owner": {
+        "id": "someoneelse"
+      },
+      "collaborative": false,
+      "public": true,
+      "images": [],
+      "external_urls": {
+        "spotify": "https://open.spotify.com/playlist/plOther1"
+      },
+      "snapshot_id": "snap-plOther1",
+      "items": {
+        "total": 3
+      }
+    }
+  ],
+  "next": "https://api.spotify.com/v1/me/playlists?offset=2&limit=50",
+  "total": 4
+}
