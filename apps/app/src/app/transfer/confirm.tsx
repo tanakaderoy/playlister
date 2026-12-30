@@ -146,7 +146,7 @@ export default function ConfirmTransferScreen() {
   const estimate =
     count === undefined
       ? 'The time depends on the number of tracks.'
-      : `Takes ${formatEta(estimateSeconds(count, targetProvider))}.`;
+      : `Takes ${formatEta(estimateSeconds(count, sourceProvider, targetProvider))}.`;
   const sourceService = toServiceId(sourceProvider);
   const targetService = toServiceId(targetProvider);
 
