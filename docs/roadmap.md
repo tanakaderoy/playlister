@@ -46,7 +46,7 @@ Engineers must not re-decide these. Issues refer to them as D#.
 - **D1** Routes live under `apps/app/src/app/` and use the design's route names (see C1).
 - **D2** Match confidence thresholds come from core: ISRC = exact, ≥ 0.85 high, 0.70–0.85 medium (auto-accepted, flagged), < 0.70 none. `MatchStatusChip` maps exact/high → `matched`, medium → `low`, none → `notFound` (see C2).
 - **D3** Review happens **before** writing, as in the architecture state machine. `planning → awaiting_review` only when `options.reviewBeforeApply && needsReviewCount(plan) > 0`. The progress screen shows "<n> tracks need a look" with "Review <n> tracks" and "Finish without them", which accepts medium matches and skips the not-found ones (see C3).
-- **D4** New `SyncOptions.removeDuplicates` (default true) backs the confirm-screen switch "Remove duplicates in target". When false, the plan has no removals or reinserts.
+- **D4** New `SyncOptions.removeDuplicates` (default **false**, confirmed by the user) backs the confirm-screen switch "Remove duplicates in target". When false, the plan has no removals, and no reinserts except those restoring an interrupted run (D24).
 - **D5** `aggressiveDedupe` (soft duplicates) stays in settings with no UI in v1 (default false).
 - **D6** `PlaylistLink` gains `id`, `targetName`, `sourceUrl`, `options`, `lastJobId`. `SyncJob` gains `linkId`. A new `HistoryEntry` type is persisted under `history` (last 50).
 - **D7** Apple `Playlist.id` is `<storefront>/<pl.id>` (e.g. `us/pl.f4d1…`) so one opaque id carries the storefront needed by `/api/apple/tracks`.
@@ -65,6 +65,7 @@ Engineers must not re-decide these. Issues refer to them as D#.
 - **D21** `SERVICE_AVAILABLE['youtube-music'] = false` until #56. YouTube Music renders as "Coming soon" (new `ServiceConnectCard.comingSoon` prop, disabled wizard rows).
 - **D22** Same-service copies are valid (Spotify → Spotify copy, merge or dedupe). The source playlist is never its own target. The default new name is `<name> (copy)`.
 - **D23** SecureStore keys may only contain `[A-Za-z0-9._-]`. The native adapter maps other characters to `.` (`auth:spotify` → `auth.spotify`). Web keeps the logical key with the `playlister.secure.` prefix.
+- **D24** Reinsert safety (confirmed by the user): `SyncJob.pendingReinserts` is persisted before the first DELETE. Resume, retry and cancel restore any pending track missing from the target, even if it is not in the source (core-domain §7.2).
 
 ## Doc conflicts and how they were resolved
 Rule: design docs win for UI and route names, architecture docs win for everything else. User instructions override both.
@@ -76,7 +77,7 @@ Rule: design docs win for UI and route names, architecture docs win for everythi
 - **C5 Tokens file path.** Design says `packages/ui/src/tokens.ts`, repo-layout sketches `src/tokens/`. Resolution: design (UI file layout).
 - **C6 Commit-message hook.** `repo-layout.md` `lefthook.yml` enforces plain Conventional Commits, but `CLAUDE.md` now requires gitmoji. Resolution: `CLAUDE.md` (user instruction). The hook calls `scripts/check-commit-msg.mjs` (Node, unicode-aware).
 - **C7 CSV export on Android.** Design uses `expo-sharing`, which `dependencies.md` does not list. Resolution: architecture dependency list. Android shares the CSV/text through React Native's `Share` API.
-- **C8 Duplicate removal.** Architecture always removes hard duplicates, while the design's confirm screen has a "Remove duplicates in target" switch. Resolution: keep the switch (UI wins) backed by `SyncOptions.removeDuplicates` (D4), default on, which equals the architecture's behavior.
+- **C8 Duplicate removal.** Architecture always removes hard duplicates, while the design's confirm screen has a "Remove duplicates in target" switch. Resolution: keep the switch (UI wins) backed by `SyncOptions.removeDuplicates` (D4), default **off**, so existing duplicates are only removed when the user asks.
 - **C9 App test script.** `repo-layout.md` uses `vitest run --passWithNoTests` in `apps/app` without a Vitest dependency. Resolution: `"test": "echo 'no app tests yet'"`.
 - **C10 Target step hides the source service.** Design 4.3 hides it, but the user requires Spotify → Spotify copies. Resolution: user requirement (D22).
 
@@ -222,7 +223,7 @@ flowchart LR
 
 **Exit criteria**
 - [ ] Sections A–J of `docs/testing/e2e-checklist.md` pass on `main--playlister-app` and on the APK.
-- [ ] Re-syncing a linked playlist adds 0 tracks and leaves no duplicates (#45 scenarios green).
+- [ ] Re-syncing a linked playlist adds 0 tracks and creates no duplicates (#45 scenarios green).
 - [ ] An 800-track Spotify → Spotify copy completes in about 4 minutes, survives a reload mid-run, and resumes.
 - [ ] YouTube Music appears everywhere as "Coming soon", with no dead ends.
 
