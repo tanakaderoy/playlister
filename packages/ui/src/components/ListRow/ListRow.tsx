@@ -15,6 +15,7 @@ export interface ListRowProps {
   onPress?: () => void;
   divider?: boolean; // 1px `border` inset from left by leading width + space.md
   disabled?: boolean;
+  destructive?: boolean; // title in `danger`
   role?: 'radio' | 'button'; // default 'button'; needs onPress
   selected?: boolean; // radio state; the caller draws it, e.g. with `trailing`
   testID?: string;
@@ -34,6 +35,7 @@ export function ListRow({
   onPress,
   divider = false,
   disabled = false,
+  destructive = false,
   role = 'button',
   selected = false,
   testID,
@@ -63,7 +65,9 @@ export function ListRow({
         accessible={!onPress}
         accessibilityRole={onPress ? undefined : 'text'}
       >
-        <Text numberOfLines={1}>{title}</Text>
+        <Text color={destructive ? 'danger' : 'text'} numberOfLines={1}>
+          {title}
+        </Text>
         {subtitle ? (
           <Text variant="footnote" color="textMuted" numberOfLines={1}>
             {subtitle}

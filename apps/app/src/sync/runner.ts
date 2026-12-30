@@ -36,10 +36,13 @@ function createLock(): JobLock {
   };
 }
 
+/** Held while a job is changed or run. Also taken by whoever deletes the jobs (`clearAllData`). */
+export const jobLock = createLock();
+
 /** Runs the sync jobs. Does not depend on React. */
 export const runner = createRunner({
   engine: createEngineDeps(),
-  lock: createLock(),
+  lock: jobLock,
   serviceName: (provider) => SERVICE_NAMES[provider],
   onJob: (job) => useJobs.getState().upsert(job),
   onRunning: (id, running) => useJobs.getState().setRunning(id, running),
