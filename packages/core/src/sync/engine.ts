@@ -224,8 +224,29 @@ async function matchBatch({ job, deps, target, signal }: StepContext): Promise<v
   if (job.matchQueue.length === 0) job.phase = 'planning';
 }
 
+/** The planned ids that the target, as last read, holds: what this job has added. */
+function addedByJob(job: SyncJob): Set<string> {
+  const present = new Set(job.targetEntries.map((e) => e.track.id));
+  return new Set(job.plannedAdds?.filter((id) => present.has(id)));
+}
+
 /** Builds the plan and rewinds the write cursors. */
 function storePlan(job: SyncJob, removeDuplicates = job.options.removeDuplicates): SyncPlan {
+  const { playlistId } = job.target;
+  const otherPlaylist =
+    playlistId !== undefined &&
+    job.countedTargetId !== undefined &&
+    playlistId !== job.countedTargetId;
+  const fresh = otherPlaylist || (job.plan === undefined && job.plannedAdds === undefined);
+  // False for a job that was planned without the record: it is too late to start one.
+  const counted = fresh || job.plannedAdds !== undefined;
+  if (fresh) job.plannedAdds = [];
+  if (counted) {
+    if (!playlistId) job.targetSizeBefore = 0;
+    else if (fresh) job.targetSizeBefore = job.targetEntries.length;
+    job.countedTargetId = playlistId;
+  }
+  const ownAdds = addedByJob(job);
   const plan = buildSyncPlan({
     sourceTracks: job.sourceTracks,
     matches: job.matches,
@@ -234,8 +255,13 @@ function storePlan(job: SyncJob, removeDuplicates = job.options.removeDuplicates
     aggressiveDedupe: job.options.aggressiveDedupe,
     removeDuplicates,
     pendingReinserts: job.pendingReinserts,
+    ownAdds,
   });
   job.plan = plan;
+  if (counted) {
+    job.plannedAdds = [...new Set([...(job.plannedAdds ?? []), ...plan.toAdd])];
+    job.stats = { ...job.stats, added: ownAdds.size };
+  }
   // D24: persisted with the plan, so it is stored before the first DELETE.
   job.pendingReinserts = plan.reinserts;
   job.removeCursor = 0;
@@ -422,6 +448,7 @@ async function createTarget(ctx: StepContext): Promise<void> {
   });
   if (!sent) return;
   job.target = { ...job.target, playlistId, create: false, resolvedBy: 'created' };
+  if (job.plannedAdds) job.countedTargetId = playlistId;
   job.addCursor += initial.length;
   job.stats.added += initial.length;
   await upsertLink(ctx);
@@ -477,6 +504,22 @@ async function addBatch(ctx: StepContext): Promise<void> {
   }
 }
 
+/**
+ * Sets the final numbers from the last read of the target: a write whose reply was lost, or one
+ * that had to be repeated, cannot be counted as it is sent.
+ */
+function countFromTarget(job: SyncJob): void {
+  const { plannedAdds, targetSizeBefore, targetEntries, options } = job;
+  if (!plannedAdds) return;
+  const added = addedByJob(job).size;
+  // Spotify removes every copy and puts one back, so removal calls do not say how many went.
+  const removed =
+    options.removeDuplicates && targetSizeBefore !== undefined
+      ? Math.max(0, targetSizeBefore + added - targetEntries.length)
+      : job.stats.removed;
+  job.stats = { ...job.stats, added, removed };
+}
+
 /** Reads one page of the target and, after the last one, checks that every track arrived. */
 async function verifyPage(ctx: StepContext): Promise<void> {
   const { job, deps, target, signal } = ctx;
@@ -506,6 +549,7 @@ async function verifyPage(ctx: StepContext): Promise<void> {
     job.phase = 'adding';
     return;
   }
+  countFromTarget(job);
   ctx.job = await finish(job, 'completed', deps);
   await upsertLink(ctx, { lastSyncedAt: deps.now() });
 }
