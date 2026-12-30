@@ -49,7 +49,7 @@ describe('notFoundRows', () => {
     expect(rows.map((r) => [r.title, r.reason])).toEqual([
       ['Title a', 'not_found'],
       ['Title b', 'skipped'],
-      ['Title c', 'unplayable'],
+      ['Title c', 'unavailable'],
     ]);
     expect(rows[0]).toEqual({
       title: 'Title a',
@@ -60,6 +60,21 @@ describe('notFoundRows', () => {
       sourceUrl: 'https://example.com/a',
       reason: 'not_found',
     });
+  });
+
+  it('tells a local file from an unavailable track', () => {
+    const file = track('local:3', { playable: false });
+    const gone = track('g', { playable: false });
+    const job = {
+      sourceTracks: [file, gone],
+      plan: {
+        unmatched: [match(file, { reason: 'unplayable' }), match(gone, { reason: 'unplayable' })],
+      },
+    } as SyncJob;
+
+    const rows = notFoundRows(job);
+    expect(rows.map((r) => r.reason)).toEqual(['local_file', 'unavailable']);
+    expect(toNotFoundCsv(rows)).toContain(',local_file\n');
   });
 
   it('is empty without a plan', () => {

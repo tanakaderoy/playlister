@@ -291,6 +291,17 @@ describe('searchBatch', () => {
     expect(results[0]?.candidates.map((t) => t.id)).toEqual(['hit1', 'other1']);
   });
 
+  it('leaves out the searched-for Spotify track itself, and then tries the other queries', async () => {
+    const { provider, searches } = setup([
+      ['q=isrc', searchIsrc],
+      ['/search', searchFuzzy],
+    ]);
+    const key = searchIsrc.tracks.items[0]!.id;
+    const { results } = await provider.searchBatch([{ ...query, key, isrc: 'ZZAAA2600002' }]);
+    expect(searches().slice(0, 2)).toEqual(['isrc:ZZAAA2600002', fieldQuery]);
+    expect(results[0]?.candidates.map((t) => t.id)).not.toContain(key);
+  });
+
   it.each([[], ['Unknown Artist']])(
     'searches free text without an artist (%j)',
     async (...artists) => {

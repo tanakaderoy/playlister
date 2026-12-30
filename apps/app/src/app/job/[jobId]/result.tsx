@@ -283,11 +283,12 @@ function StatTile({ value, label }: { value: number; label: string }) {
 }
 
 function NotFoundTrack({ row, source }: { row: NotFoundRow; source: string }) {
-  const unplayable = row.reason === 'unplayable';
+  const unplayable = row.reason === 'local_file' || row.reason === 'unavailable';
+  const why = row.reason === 'local_file' ? 'Local file' : `No longer available in ${source}`;
   return (
     <TrackRow
       title={row.title}
-      artist={unplayable ? `Unavailable in ${source}` : row.artist}
+      artist={unplayable ? why : row.artist}
       durationMs={unplayable ? undefined : row.durationMs}
       status={row.reason === 'skipped' ? 'skipped' : 'notFound'}
     />

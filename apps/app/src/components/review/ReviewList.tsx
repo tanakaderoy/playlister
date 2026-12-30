@@ -25,7 +25,7 @@ import {
   View,
 } from 'react-native';
 import type { Decisions } from '../../state/review';
-import { artistsOf, type ReviewItem, toRowProps, trackStatus } from './toRowProps';
+import { type ReviewItem, subtitleOf, toRowProps, trackStatus } from './toRowProps';
 
 export type RowAction = 'accept' | 'skip' | 'undo' | 'other';
 
@@ -211,7 +211,7 @@ export function TrackList({
       <View style={[styles.fixed, { backgroundColor: colors.surface }]}>
         <TrackRow
           title={item.source.title}
-          artist={artistsOf(item.source)}
+          artist={subtitleOf(item)}
           durationMs={track.durationMs}
           {...trackStatus(item, decision)}
           showConfidence
@@ -290,7 +290,7 @@ export function CompactList({
         <View style={styles.fill}>
           <Text numberOfLines={1}>{item.source.title}</Text>
           <Text variant="footnote" color="textMuted" numberOfLines={1}>
-            {artistsOf(item.source)}
+            {subtitleOf(item)}
           </Text>
         </View>
       </Pressable>
