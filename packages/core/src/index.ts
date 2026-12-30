@@ -12,6 +12,8 @@ export {
   createSettingsRepo,
   TERMINAL_PHASES,
 } from './storage/repos';
+export * from './sync/export';
+export * from './sync/progress';
 export * from './sync/types';
 export * from './util/http';
 export * from './util/ids';
