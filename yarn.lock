@@ -3608,6 +3608,7 @@ __metadata:
     "@types/react": "npm:~19.3.0"
     expo: "npm:~58.1.5"
     expo-auth-session: "npm:~58.0.21"
+    expo-clipboard: "npm:~58.0.4"
     expo-constants: "npm:~58.0.16"
     expo-crypto: "npm:~58.0.9"
     expo-font: "npm:~58.0.12"
@@ -7265,6 +7266,17 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/bb4e236107440e9dbc3f86b7280da12deab6c745430f9d91114a6f94f0883d031749740d4805935bee2f7218080db3d6398dc6f0857bf59e24b3cb5a7cc5c549
+  languageName: node
+  linkType: hard
+
+"expo-clipboard@npm:~58.0.4":
+  version: 58.0.4
+  resolution: "expo-clipboard@npm:58.0.4"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/471318371415ac8a5153e224603d3ec8506c07cf02e2afb4eb544aa172df4f43f47ff1a12bf449ea246ff283f59c0c8e008561b66c1138fa09aa432283c2d78b
   languageName: node
   linkType: hard
 

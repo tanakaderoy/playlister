@@ -92,6 +92,7 @@ export interface TextFieldProps {
   label: string;                    // always visible above the field (no placeholder-as-label)
   value: string;
   onChangeText: (v: string) => void;
+  onBlur?: () => void;
   placeholder?: string;
   helperText?: string;              // below, textMuted
   errorText?: string;               // replaces helperText, danger, sets invalid state
@@ -226,7 +227,7 @@ export interface ServiceConnectCardProps {
 ```ts
 export interface PlaylistRowProps {
   name: string;
-  trackCount: number;
+  trackCount?: number; // omitted when the service doesn't say
   service: ServiceId;
   artworkUrl?: string;
   owner?: string;                   // "by tanaka"

@@ -10,7 +10,7 @@ import { Text } from '../Text';
 
 export interface PlaylistRowProps {
   name: string;
-  trackCount: number;
+  trackCount?: number; // omitted when the service doesn't say
   service: ServiceId;
   artworkUrl?: string;
   owner?: string; // "by tanaka"
@@ -46,6 +46,7 @@ export function PlaylistRow({
 }: PlaylistRowProps) {
   const theme = useTheme();
   const { colors } = theme;
+  const meta = playlistMeta(trackCount, owner);
   const label = playlistLabel(name, trackCount, service, badge?.label);
   const radio = role === 'radio';
   const radius = selected ? radii.lg : radii.none;
@@ -80,9 +81,11 @@ export function PlaylistRow({
             </View>
           ) : null}
         </View>
-        <Text variant="footnote" color="textMuted" numeric numberOfLines={1}>
-          {playlistMeta(trackCount, owner)}
-        </Text>
+        {meta ? (
+          <Text variant="footnote" color="textMuted" numeric numberOfLines={1}>
+            {meta}
+          </Text>
+        ) : null}
       </View>
       {selected ? (
         <Icon name="check-circle" size={24} color="primary" />
