@@ -1,4 +1,4 @@
-import { isRunnable, type JobProgress, type SyncJob } from '@playlister/core';
+import type { JobProgress, SyncJob } from '@playlister/core';
 import {
   Button,
   Card,
@@ -13,14 +13,11 @@ import {
   Text,
 } from '@playlister/ui';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { toServiceId } from '../../lib/services';
 import { useJob } from '../../sync/useJob';
+import { useWaiting } from '../../sync/useWaiting';
 import { errorMessage, noticesFor, runStateFor } from '../job/phaseLabels';
-
-/** As on the progress screen: a run takes a moment to start before an idle job is called waiting. */
-const WAITING_AFTER_MS = 1500;
 
 const PHASE_LABELS: Record<JobProgress['currentPhase'], string> = {
   reading: 'Reading playlist',
@@ -59,7 +56,7 @@ function statusLine(
 export function ActiveJobCard({ jobId }: { jobId: string }) {
   const router = useRouter();
   const { job, progress, etaSeconds, running } = useJob(jobId);
-  const waiting = useLasting(!!job && isRunnable(job) && !running, WAITING_AFTER_MS);
+  const waiting = useWaiting(job, running);
   if (!job || !progress) return null;
 
   const runState = runStateFor(job, progress, waiting);
@@ -112,22 +109,6 @@ export function ActiveJobCard({ jobId }: { jobId: string }) {
       </View>
     </Card>
   );
-}
-
-/** True once `value` has been true for `ms`. */
-function useLasting(value: boolean, ms: number): boolean {
-  const [lasting, setLasting] = useState(false);
-
-  useEffect(() => {
-    if (!value) return;
-    const timer = setTimeout(() => setLasting(true), ms);
-    return () => {
-      clearTimeout(timer);
-      setLasting(false);
-    };
-  }, [value, ms]);
-
-  return value && lasting;
 }
 
 const styles = StyleSheet.create({

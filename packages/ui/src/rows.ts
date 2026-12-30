@@ -30,8 +30,9 @@ export function playlistLabel(
   trackCount: number | undefined,
   service: ServiceId,
   badge?: string,
+  owner?: string,
 ): string {
-  const label = [name, playlistMeta(trackCount), SERVICE_META[service].name]
+  const label = [name, playlistMeta(trackCount), owner, SERVICE_META[service].name]
     .filter(Boolean)
     .join(', ');
   return badge ? `${label}, ${badge}` : label;

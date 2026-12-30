@@ -54,6 +54,19 @@ function runFromJob(job: SyncJob, running: boolean): Run {
   };
 }
 
+/** The unfinished job to open for this link: a running one, else the most recently updated. */
+export function unfinishedJob(
+  link: PlaylistLink,
+  jobs: SyncJob[],
+  running: Record<string, true> = {},
+): SyncJob | undefined {
+  return jobs
+    .filter((job) => !TERMINAL_PHASES.has(job.phase) && usesLink(job, link))
+    .sort(
+      (a, b) => Number(!!running[b.id]) - Number(!!running[a.id]) || b.updatedAt - a.updatedAt,
+    )[0];
+}
+
 /** The finished runs and every unfinished job, newest first. */
 export function allRuns(
   history: HistoryEntry[],

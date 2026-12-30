@@ -1,4 +1,4 @@
-import { isRunnable, type MatchResult, type SyncJob } from '@playlister/core';
+import type { MatchResult, SyncJob } from '@playlister/core';
 import {
   Banner,
   Button,
@@ -36,9 +36,8 @@ import { useJobs } from '../../../state/jobs';
 import { useReview } from '../../../state/review';
 import { runner } from '../../../sync/runner';
 import { useJob } from '../../../sync/useJob';
+import { useWaiting } from '../../../sync/useWaiting';
 
-/** A run takes a moment to start; only after this long is an idle job called waiting. */
-const WAITING_AFTER_MS = 1500;
 const PREVIEW_COUNT = 5;
 const PREVIEW_WIDTH = 360;
 
@@ -66,7 +65,7 @@ function JobScreen({ jobId }: { jobId: string }) {
   const { job, progress, etaSeconds, running } = useJob(jobId);
   const finishReview = useConfirmReview(jobId);
   const chosen = useReview((state) => Object.keys(state.byJob[jobId] ?? {}).length > 0);
-  const waiting = useLasting(!!job && isRunnable(job) && !running, WAITING_AFTER_MS);
+  const waiting = useWaiting(job, running);
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<'stop' | 'giveUp' | null>(null);
   const redirected = useRef(false);
@@ -91,7 +90,7 @@ function JobScreen({ jobId }: { jobId: string }) {
       router.replace(`/job/${jobId}/result`);
     } else if (phase === 'cancelled' && stopRequested.current) {
       redirected.current = true;
-      router.replace('/');
+      router.dismissTo('/');
     }
   }, [focused, phase, jobId, router]);
 
@@ -128,7 +127,7 @@ function JobScreen({ jobId }: { jobId: string }) {
 
   const finished = phase === 'completed' || phase === 'cancelled';
   const wide = (bp === 'lg' || bp === 'xl') && !!job && !finished;
-  const onBack = () => router.navigate('/');
+  const onBack = () => router.dismissTo('/');
 
   let content: React.ReactNode;
   if (job === undefined) {
@@ -138,7 +137,7 @@ function JobScreen({ jobId }: { jobId: string }) {
       <EmptyState
         icon="alert-circle"
         title="This transfer isn't on this device"
-        action={{ label: 'Go home', onPress: () => router.replace('/') }}
+        action={{ label: 'Go home', onPress: () => router.dismissTo('/') }}
       />
     );
   } else if (job.phase === 'cancelled') {
@@ -147,7 +146,7 @@ function JobScreen({ jobId }: { jobId: string }) {
         icon="x-circle"
         title="Transfer stopped"
         body="Tracks already added stay in the playlist."
-        action={{ label: 'Go home', onPress: () => router.replace('/') }}
+        action={{ label: 'Go home', onPress: () => router.dismissTo('/') }}
       />
     );
   } else {
@@ -274,22 +273,6 @@ function JobScreen({ jobId }: { jobId: string }) {
       />
     </>
   );
-}
-
-/** True once `value` has been true for `ms`. */
-function useLasting(value: boolean, ms: number): boolean {
-  const [lasting, setLasting] = useState(false);
-
-  useEffect(() => {
-    if (!value) return;
-    const timer = setTimeout(() => setLasting(true), ms);
-    return () => {
-      clearTimeout(timer);
-      setLasting(false);
-    };
-  }, [value, ms]);
-
-  return value && lasting;
 }
 
 function Notice({

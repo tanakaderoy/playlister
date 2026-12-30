@@ -32,6 +32,15 @@ describe('playlist text', () => {
     );
   });
 
+  it('includes the owner text in the label', () => {
+    expect(playlistLabel('Mix', 2, 'spotify', 'Synced', 'by sample')).toBe(
+      'Mix, 2 tracks, by sample, Spotify, Synced',
+    );
+    expect(playlistLabel('Mix', undefined, 'spotify', undefined, 'Spotify → Spotify')).toBe(
+      'Mix, Spotify → Spotify, Spotify',
+    );
+  });
+
   it('leaves out an unknown count', () => {
     expect(playlistMeta(undefined)).toBe('');
     expect(playlistMeta(undefined, 'by sample')).toBe('by sample');

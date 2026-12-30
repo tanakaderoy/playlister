@@ -260,7 +260,7 @@ function ReviewScreen({ jobId }: { jobId: string }) {
       <EmptyState
         icon="alert-circle"
         title="This transfer isn't on this device"
-        action={{ label: 'Go home', onPress: () => router.replace('/') }}
+        action={{ label: 'Go home', onPress: () => router.dismissTo('/') }}
       />
     );
   } else {

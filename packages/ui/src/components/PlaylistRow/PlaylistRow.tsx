@@ -47,7 +47,7 @@ export function PlaylistRow({
   const theme = useTheme();
   const { colors } = theme;
   const meta = playlistMeta(trackCount, owner);
-  const label = playlistLabel(name, trackCount, service, badge?.label);
+  const label = playlistLabel(name, trackCount, service, badge?.label, owner);
   const radio = role === 'radio';
   const radius = selected ? radii.lg : radii.none;
 

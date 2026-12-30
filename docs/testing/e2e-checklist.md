@@ -20,7 +20,12 @@ Copy a section into a GitHub issue comment, change `[ ]` to `[x]` for what passe
 
 ## A. Connect
 
-Start in Settings → Connections.
+On a first start (a private window, or after Settings → Clear all data):
+
+- [ ] The welcome screen shows "Move your playlists between services." → "Look around first" opens Home. Reload → the welcome screen does not come back.
+- [ ] After "Clear all data" → "Clear everything" → the welcome screen shows with the toast "All data cleared", which covers neither button. "Connect a service" opens Connections.
+
+Then, in Settings → Connections:
 
 - [ ] Tap Connect on the Spotify card → sign-in opens in a popup, the popup closes by itself, the toast "Spotify connected" shows and the card says "Connected" with your account name.
 - [ ] Reload the page → Spotify is still connected.
@@ -38,6 +43,8 @@ Start in Settings → Connections.
 ## C. Re-sync
 
 - [ ] Home → Linked playlists → the "Sync again" button on the link from B → the title is "<name> (copy) is up to date" and Added is 0.
+- [ ] Tap "Back" on the result → Home. Web: the browser's back button does not return to the result. Android: the system back button leaves the app.
+- [ ] History → open the link → "Copy to another playlist" → "Where should it go?" opens for the same source. Create a new playlist → both links stay in History.
 
 ## D. Merge and remove duplicates (throwaway playlists only)
 
@@ -71,13 +78,17 @@ Copy from Apple Music with 300+ tracks: a Spotify → Spotify copy has no matchi
 
 - [ ] Reload the tab during "Match tracks" → the toast "Picked up where you left off" shows and the transfer carries on.
 - [ ] Tap Pause → it stops; tap Resume → it carries on from the same count.
+- [ ] Pause a "Sync again" transfer, go back to Home and tap "Sync again" on the same playlist → the paused transfer opens, and History → Runs lists no second one.
 - [ ] Tap Cancel while a transfer is running → the dialog "Stop this transfer?" shows; tap Stop → "Home" opens and any tracks already added stay in the playlist.
 
 ## H. Errors
 
 - [ ] Turn off the network during "Match tracks" (Apple Music source) → the transfer pauses with "You're offline. We'll retry when you're back. Nothing was lost."
+- [ ] Web, still offline: Home and New transfer show "You're offline. Connected services will be back when you are."; it goes away when the network returns.
 - [ ] Turn the network back on → it continues by itself (the longer you were offline, the longer this can take, up to 15 minutes), or at once when you tap Resume. No track is added twice.
-- [ ] In Spotify, remove the app's access (account → Apps), wait an hour so that the current sign-in runs out, then tap "Sync again" → Home shows "Your Spotify sign-in expired." with "Reconnect", and reconnecting lets the sync run.
+- [ ] In Spotify, remove the app's access (account → Apps), wait an hour so that the current sign-in runs out, then tap "Sync again" → the toast "Reconnect Spotify to sync again." shows, Home shows "Your Spotify sign-in expired." with "Reconnect", and reconnecting lets the sync run.
+- [ ] The same while a transfer is paused: tap Resume → it shows "Reconnect Spotify"; tap "Reconnect" and sign in → the transfer screen comes back and it carries on.
+- [ ] If any step shows "Something went wrong" → "Details" (or "Error details" on the transfer screen) opens a sheet with the code and message, and "Copy details" copies them.
 
 ## I. Android APK
 

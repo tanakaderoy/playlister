@@ -487,7 +487,7 @@ Same as 4.1, titled "Copy to". The source service is hidden. Apple Music shows d
 - **Link detail (`/history/[linkId]`):**
   - Source and target cards, then the last 10 runs.
   - Primary "Sync again".
-  - Secondary "Change target playlist".
+  - Secondary "Copy to another playlist".
   - Ghost danger "Remove link" (Confirm: "Playlists themselves aren't deleted").
 - **Empty:** EmptyState `clock` "No transfers yet" / "Copy a playlist and it'll show up here, ready to sync again." with action "New transfer".
 - **Loading:** SkeletonRow `playlist` × 4.

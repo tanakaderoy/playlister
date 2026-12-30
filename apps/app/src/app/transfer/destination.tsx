@@ -28,6 +28,7 @@ import { toServiceId } from '../../lib/services';
 import { useConnections } from '../../state/connections';
 import { type TransferDraft, useTransferDraft } from '../../transfer/draft';
 import { useExistingCopy } from '../../transfer/useExistingCopy';
+import { useListedCount } from '../../transfer/useListedCount';
 import { usePlaylists } from '../../transfer/usePlaylists';
 import { WizardScreen } from '../../transfer/WizardScreen';
 
@@ -95,6 +96,9 @@ function DestinationStep({
   const [picking, setPicking] = useState(false);
 
   const existing = copy.status === 'ready' ? copy.existing : undefined;
+  const listedCount = useListedCount(targetProvider);
+  const existingCount = existing && listedCount(existing);
+  const pickedCount = picked && listedCount(picked);
   const fallback: Kind = existing ? 'update' : 'create';
   const choice =
     !kind || (kind === 'update' && !existing) || (kind === 'existing' && !picked) ? fallback : kind;
@@ -164,7 +168,7 @@ function DestinationStep({
             tone="success"
             title={`Found on ${targetName}`}
             body={`"${existing.name}" already exists${
-              existing.trackCount === undefined ? '' : ` (${trackLabel(existing.trackCount)})`
+              existingCount === undefined ? '' : ` (${trackLabel(existingCount)})`
             }. We'll add only what's missing.`}
           />
         ) : null}
@@ -192,7 +196,7 @@ function DestinationStep({
             body={
               choice === 'existing' && picked
                 ? `"${picked.name}"${
-                    picked.trackCount === undefined ? '' : ` · ${trackLabel(picked.trackCount)}`
+                    pickedCount === undefined ? '' : ` · ${trackLabel(pickedCount)}`
                   }`
                 : undefined
             }
@@ -295,6 +299,7 @@ function PlaylistPicker({
   onPick: (playlist: Playlist) => void;
 }) {
   const { status, playlists, retry } = usePlaylists(target);
+  const listedCount = useListedCount(target);
   const [selected, setSelected] = useState(initial?.id);
   const choices = playlists.filter(
     (playlist) => playlist.isOwned && !isSourcePlaylist(source, target, playlist.id),
@@ -324,7 +329,7 @@ function PlaylistPicker({
             key={playlist.id}
             role="radio"
             name={playlist.name}
-            trackCount={playlist.trackCount ?? 0}
+            trackCount={listedCount(playlist)}
             service={toServiceId(target)}
             artworkUrl={playlist.imageUrl}
             selected={playlist.id === selected}

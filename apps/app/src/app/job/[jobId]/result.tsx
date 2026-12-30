@@ -56,7 +56,7 @@ function Result({ jobId }: { jobId: string }) {
   if (job && job.phase !== 'completed') return <Redirect href={`/job/${jobId}`} />;
 
   // Not `back()`: this screen replaced the progress screen, and may have been opened directly.
-  const onBack = () => router.navigate('/');
+  const onBack = () => router.dismissTo('/');
 
   return (
     <>
@@ -72,7 +72,7 @@ function Result({ jobId }: { jobId: string }) {
             <EmptyState
               icon="alert-circle"
               title="This transfer isn't on this device"
-              action={{ label: 'Go home', onPress: () => router.replace('/') }}
+              action={{ label: 'Go home', onPress: () => router.dismissTo('/') }}
             />
           )}
         </Screen>

@@ -4,7 +4,7 @@ Playlister copies a playlist from one music service to another, and brings the c
 
 You can use it [in your browser](https://playlister-app.netlify.app) or with the [Android app](https://github.com/tanakaderoy/playlister/releases/latest). Each keeps its own sign-in and history.
 
-The first time you open Playlister, choose **Connect a service** or **Look around first**.
+The first time you open Playlister, a welcome screen offers **Connect a service** or **Look around first**. It doesn't come back once you've chosen, unless you clear all data.
 
 ## 1. Connect Spotify
 
@@ -79,7 +79,14 @@ Songs you add to the source later don't move by themselves. To bring the copy up
 
 It adds the new songs to the same playlist, with the same options as last time. So if you turned on **Remove duplicates in target**, it stays on. Songs you removed from the source stay in the copy.
 
-Open a linked playlist to use **Change target playlist** or **Remove link**. Removing a link doesn't delete any playlist.
+If that playlist already has a transfer that isn't finished, **Sync again** opens it instead of starting another one. Finish it or cancel it first. **Runs** lists every unfinished transfer; **Home** shows the latest one.
+
+Open a linked playlist to use these:
+
+- **Copy to another playlist:** copies the same source into a playlist you choose or create. The first link stays, so you can sync both.
+- **Remove link:** removes it from the list. No playlist is deleted. Finish or cancel its transfer first.
+
+If you removed the copy from your Spotify library, **Sync again** says so. Start a new transfer instead.
 
 ## 7. "Paused until tomorrow"
 
@@ -91,9 +98,13 @@ Spotify has limits too. If you reach one, you'll see **Spotify asked us to slow 
 
 **"Couldn't connect to Spotify", or "Your Spotify account isn't on this app's allowlist" (error 403).** Ask the app's owner to add your account. Check that you have Premium and signed in with that account. In a browser, allow pop-ups.
 
-**"Your Spotify sign-in expired."** Tap **Reconnect**. Your progress is saved.
+**"Your Spotify sign-in expired."** Tap **Reconnect** and sign in again. Your linked playlists and progress are saved. If a transfer stopped for this, open it and tap **Reconnect** there: you're brought back and it carries on.
 
-**You're offline.** Nothing is lost. The transfer pauses and continues when you're back online. If it doesn't, tap **Resume**.
+**You're offline.** Nothing is lost. In a browser, **Home** and the **New transfer** steps show **You're offline. Connected services will be back when you are.** A running transfer pauses and continues when you're back online. If it doesn't, tap **Resume**. Anything else that failed, try again.
+
+**"Something went wrong."** Tap **Details** on the message, or **Error details** on the transfer screen, then **Copy details** to send them to the app's owner.
+
+**"Storage is almost full."** In a browser, **Settings** shows this when the saved data gets large. Tap **Clear match cache**.
 
 **"This playlist is private or no longer exists."** Make the Apple Music playlist public, then copy its link again.
 
@@ -105,7 +116,7 @@ Spotify has limits too. If you reach one, you'll see **Spotify asked us to slow 
 
 **Matches look wrong again and again.** Open **Settings → Clear match cache**. The next sync searches for every song again, and forgets your earlier picks and skips.
 
-**Start over.** Open **Settings → Clear all data → Clear everything**. This disconnects Spotify and deletes history, links and saved progress on this device. Your playlists aren't touched. If a transfer still has removed songs to put back, let it finish or cancel it first.
+**Start over.** Open **Settings → Clear all data → Clear everything**. This disconnects Spotify and deletes history, links and saved progress on this device. Your playlists aren't touched, and the welcome screen comes back. If a transfer still has removed songs to put back, let it finish or cancel it first.
 
 ## What is kept on your device
 

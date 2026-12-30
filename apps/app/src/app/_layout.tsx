@@ -2,13 +2,14 @@ import { getJobProgress, type SyncJob } from '@playlister/core';
 import {
   colors,
   layout,
+  ScreenFocusContext,
   ThemeProvider,
   ToastProvider,
   useBreakpoint,
   useTheme,
   useToast,
 } from '@playlister/ui';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useIsFocused, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect } from 'react';
@@ -98,12 +99,10 @@ function Toasts({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const bp = useBreakpoint();
   const wide = bp === 'lg' || bp === 'xl';
-  // Onboarding stacks its two buttons, so its bar is about twice as tall.
-  const barHeight = layout.bottomBarHeight * (usePathname() === '/onboarding' ? 2 : 1);
-
   return (
     <ToastProvider
-      bottomInset={insets.bottom + (wide ? 0 : barHeight)}
+      // Room for the tab bar. A taller sticky bar measures itself.
+      bottomInset={insets.bottom + (wide ? 0 : layout.bottomBarHeight)}
       leftInset={insets.left + layout.sidebarWidth}
     >
       {children}
@@ -127,11 +126,14 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider mode={theme}>
-      <Toasts>
-        <ResumeJobs />
-        <HydrationGate />
-        <ErrorDetailsSheet />
-      </Toasts>
+      {/* Lets a bar on a screen that is underneath leave the toasts alone. */}
+      <ScreenFocusContext.Provider value={useIsFocused}>
+        <Toasts>
+          <ResumeJobs />
+          <HydrationGate />
+          <ErrorDetailsSheet />
+        </Toasts>
+      </ScreenFocusContext.Provider>
     </ThemeProvider>
   );
 }
