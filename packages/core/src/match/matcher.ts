@@ -83,6 +83,8 @@ export function pickBestMatch(source: Track, candidates: Track[]): MatchResult {
 }
 
 export function cacheEntryFor(result: MatchResult, now: number): MatchCacheEntry | null {
+  // Writing a cache hit back would turn a manual pick into one that can be rejected.
+  if (result.method === 'cache') return null;
   if (result.skipped) {
     return result.method === 'manual' ? { t: '', s: 0, m: 'manual', at: now } : null;
   }

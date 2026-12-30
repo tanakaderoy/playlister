@@ -217,7 +217,7 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 2. Replace `&` → ` and `, `+` → ` and `, `’` / `‘` / `` ` `` → `'`, then remove `'`.
 3. Replace any char not `[\p{L}\p{N}\p{M}]` with a space, drop marks that follow no letter or number (e.g. emoji variation selectors); collapse whitespace; trim. The result may be `''`.
 
-`parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag> }`:
+`parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag>; numbers: Set<string> }`:
 1. **YouTube cleanup first** (only when `provider === 'youtube-music'`): if the title matches `^(.+?)\s[-–—]\s(.+)$` and the left part fuzzy-equals (Dice ≥ 0.8) one of the artists, keep only the right part. Remove noise segments (case-insensitive) in `()`/`[]` or after `|`: `official (music )?video`, `official audio`, `official lyric video`, `lyrics?`, `audio`, `video`, `visualizer`, `hd`, `hq`, `4k`, `mv`, `m/v`.
 2. **Featured artists**: repeatedly extract and remove credits, then split X on `,`, ` & `, ` and `, ` x `. Two forms (case-insensitive):
    - bracketed: `(feat. X)`, `[ft. X]`, `(featuring X)`, `(with X)`. `with` introduces a credit only in this form.
@@ -236,20 +236,25 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 
 ### 4.2 Scoring (`match/score.ts`)
 
-Similarity primitive: **Sørensen–Dice on character bigrams** of the normalized strings (`dice(a, b)` ∈ [0,1], `dice('', '') = 0`). Token-set variant: `tokenSet(a, b) = |A∩B| / min(|A|,|B|)` on word sets.
+Similarity primitive: **Sørensen–Dice on character bigrams** of the normalized strings (`dice(a, b)` ∈ [0,1], `dice('', '') = 0`). Token-set variant: `tokenSet(a, b) = |A∩B| / min(|A|,|B|)` on word sets. It counts towards the title score only when the smaller word set has at least 2 words and is at least 0.6 times the size of the larger; otherwise a one-word title would match every title containing it.
 
 ```
-titleScore    = max(dice(src.core, cand.core), tokenSet(src.core, cand.core) * 0.95)
+titleScore    = dice(src.core, cand.core), or if the word sets are comparable (see above)
+                max(dice, tokenSet(src.core, cand.core) * 0.95)
 artistScore   = max over (s in srcArtists, c in candArtists ∪ cand.featured) of dice(s, c)
                 (+0.1, capped at 1, if the primary artists are equal)
 durationScore = unknown on either side → 0.5
                 |Δ| ≤ 2 s → 1.0 ; ≤ 5 s → 0.8 ; ≤ 10 s → 0.5 ; ≤ 20 s → 0.2 ; else 0
-versionPenalty = symmetric difference of tag sets is non-empty → −0.35
+versionPenalty = the tag sets differ, or the number sets differ → −0.35 (once)
 kindBonus      = cand.ytKind === 'song' → +0.03
 score = clamp01(0.50·titleScore + 0.30·artistScore + 0.20·durationScore + versionPenalty + kindBonus)
+artistScore < 0.5 → score capped at 0.699 (none)
+remix or edit tag on both sides, and the core word sets differ → score capped at 0.849 (never high)
 ```
 
-ISRC rule: if both sides have `isrc` and they are equal → `score = 1`, `method = 'isrc'` (no fuzzy scoring).
+Number sets: the pure-digit words of the title, plus roman numerals i–x directly after `part`, `pt`, `vol`, `volume` or `chapter`, read as digits (`Pt. II` = `Part 2`). They are read after featured credits, neutral suffixes and YouTube noise are removed, but before untagged brackets are dropped. Inside brackets only a number following one of those words counts, so `(2019)` is ignored.
+
+ISRC rule: if both sides have `isrc` and they are equal → `score = 1`, `method = 'isrc'` (no fuzzy scoring, penalties or caps).
 
 Thresholds:
 
@@ -295,7 +300,7 @@ Algorithm per unique source track:
 2. **Spotify target**: if `isrc` → search `q=isrc:<ISRC>&type=track&limit=5`; first playable result → `exact`. Otherwise `q=track:"<core title>" artist:"<primary artist>"&type=track&limit=10`; if best < 0.70 retry plain `q=<core title> <primary artist>`.
 3. **YouTube Music target**: query `<primary artist> <core title>` with filter `song` (top 5); if best < 0.70, same query with filter `video` (top 5), merged.
 4. Score all candidates (§4.2), pick max; ties → shorter duration delta, then earlier rank.
-5. Write cache entry for `exact/high/medium`; for `none` store nothing (so later syncs retry).
+5. Write cache entry for `exact/high/medium`; for `none` store nothing (so later syncs retry). Cache hits (`method: 'cache'`) are never written back, so a manual pick keeps `m: 'manual'`.
 
 ## 5. Dedupe (`dedupe.ts`)
 

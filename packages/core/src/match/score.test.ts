@@ -104,6 +104,72 @@ describe('scoreCandidate', () => {
   });
 });
 
+describe('scoreCandidate guards', () => {
+  const score = (source: Partial<Track>, candidate: Partial<Track>) => {
+    const result = scoreCandidate(track(source), track(candidate));
+    return { ...result, confidence: confidenceFor(result.score, result.method) };
+  };
+
+  it.each([
+    ['Stay', 'Stay With Me'],
+    ['Home', 'Take Me Home Tonight'],
+    ['Love', 'Love Story'],
+  ])('does not treat %s as %s on a shared word', (a, b) => {
+    const result = score({ title: a }, { title: b });
+    expect(result.title).toBeLessThan(0.6);
+    expect(result.confidence).not.toBe('high');
+  });
+
+  it('still uses the word sets for close multi-word titles', () => {
+    expect(score({ title: 'Time After Time Again' }, { title: 'Again Time After' }).title).toBe(
+      0.95,
+    );
+  });
+
+  it.each([
+    ['Exchange', 'Exchange Pt. 2'],
+    ['Song (Part 1)', 'Song (Part 2)'],
+  ])('rejects %s against %s', (a, b) => {
+    const result = score({ title: a }, { title: b });
+    expect(result.penalty).toBe(-0.35);
+    expect(result.confidence).toBe('none');
+  });
+
+  it('reads roman and arabic part numbers as equal', () => {
+    const result = score({ title: 'Song, Pt. II' }, { title: 'Song (Part 2)' });
+    expect(result.penalty).toBe(0);
+    // Not `high`: the titles themselves still differ by the part wording.
+    expect(result.confidence).toBe('medium');
+  });
+
+  it('applies the version penalty once', () => {
+    expect(score({ title: 'Song' }, { title: 'Song (Live) Part 2' }).penalty).toBe(-0.35);
+  });
+
+  it('rejects a same-title cover of the same length', () => {
+    const result = score(
+      { title: 'Hallelujah', artists: ['Jeff Buckley'] },
+      { title: 'Hallelujah', artists: ['Leonard Cohen'] },
+    );
+    expect(result.score).toBeLessThan(THRESHOLDS.medium);
+    expect(result.confidence).toBe('none');
+  });
+
+  it('keeps an ISRC match whatever the artist', () => {
+    const isrc = 'GBARL9300135';
+    expect(score({ isrc }, { isrc, artists: ['Someone'] }).confidence).toBe('exact');
+  });
+
+  it.each(['Remix', 'Edit'])('flags a different %s for review', (kind) => {
+    const result = score({ title: `Song - A ${kind}` }, { title: `Song - B ${kind}` });
+    expect(result.confidence).toBe('medium');
+  });
+
+  it('accepts the same remix', () => {
+    expect(score({ title: 'Song - A Remix' }, { title: 'Song (A Remix)' }).confidence).toBe('high');
+  });
+});
+
 describe('confidenceFor', () => {
   it('uses the D2 thresholds', () => {
     expect(THRESHOLDS).toEqual({ high: 0.85, medium: 0.7 });

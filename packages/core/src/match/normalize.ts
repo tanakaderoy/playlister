@@ -22,6 +22,8 @@ export interface ParsedTitle {
   core: string;
   featured: string[];
   tags: Set<VersionTag>;
+  /** Part, volume and other numbers, as digit strings. */
+  numbers: Set<string>;
 }
 
 export function normalizeText(s: string): string {
@@ -150,17 +152,39 @@ const DASHED_NEUTRAL = new RegExp(
 );
 const BRACKETED = /\([^()[\]]*\)|\[[^()[\]]*\]/g;
 
+const PART_WORDS = new Set(['part', 'pt', 'vol', 'volume', 'chapter']);
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+
+/** Every digit word outside brackets; inside them only a number that follows "part" and the like. */
+function findNumbers(title: string): Set<string> {
+  const numbers = new Set<string>();
+  const collect = (segment: string, bracketed: boolean) => {
+    const words = normalizeText(segment).split(' ');
+    words.forEach((current, i) => {
+      const afterPart = PART_WORDS.has(words[i - 1] ?? '');
+      const roman = afterPart ? ROMAN.indexOf(current) + 1 : 0;
+      if (roman > 0) numbers.add(String(roman));
+      else if (/^\d+$/.test(current) && (afterPart || !bracketed)) {
+        numbers.add(String(Number(current)));
+      }
+    });
+  };
+  for (const segment of title.match(BRACKETED) ?? []) collect(segment, true);
+  collect(title.replace(BRACKETED, ' '), false);
+  return numbers;
+}
+
 export function parseTitle(rawTitle: string, artists: string[], provider: ProviderId): ParsedTitle {
   const cleaned = provider === 'youtube-music' ? cleanYouTubeTitle(rawTitle, artists) : rawTitle;
   const { title, featured } = extractFeatured(cleaned);
   const tags = findTags(title);
-  const stripped = title
-    .replace(BRACKETED_NEUTRAL, ' ')
-    .replace(DASHED_NEUTRAL, '')
-    .replace(BRACKETED, (segment) => (findTags(segment).size > 0 ? segment : ' '));
+  const neutral = title.replace(BRACKETED_NEUTRAL, ' ').replace(DASHED_NEUTRAL, '');
+  const stripped = neutral.replace(BRACKETED, (segment) =>
+    findTags(segment).size > 0 ? segment : ' ',
+  );
   // A non-empty title never yields an empty core.
   const core = normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
-  return { core, featured, tags };
+  return { core, featured, tags, numbers: findNumbers(neutral) };
 }
 
 const ARTIST_SEPARATOR = /,| & | and | x | feat\. | ft\. /i;

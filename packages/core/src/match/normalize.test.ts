@@ -115,7 +115,25 @@ describe('parseTitle', () => {
       core,
       featured,
       tags: new Set(tags),
+      numbers: expect.any(Set),
     });
+  });
+
+  it.each([
+    ['Exchange Pt. 2', ['2']],
+    ['Song (Part 1)', ['1']],
+    ['Song, Pt. II', ['2']],
+    ['Song [Vol. IV]', ['4']],
+    ['Song Chapter x', ['10']],
+    ['Mambo No. 05', ['5']],
+    ['22', ['22']],
+    ['Song (2019)', []],
+    ['Song - 2011 Remaster', []],
+    ['Song (Remastered 2011)', []],
+    ['Song (feat. 21 Savage)', []],
+    ['I V X', []],
+  ])('reads the numbers of %s', (input, expected) => {
+    expect(parseTitle(input, [], 'spotify').numbers).toEqual(new Set(expected));
   });
 });
 

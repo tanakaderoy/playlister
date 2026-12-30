@@ -1,16 +1,27 @@
 import type { Track } from '../model';
-import { dice, normalizeArtists, parseTitle } from './normalize';
+import { dice, normalizeArtists, type ParsedTitle, parseTitle } from './normalize';
 import type { MatchConfidence, MatchMethod } from './types';
 
 export const THRESHOLDS = { high: 0.85, medium: 0.7 } as const;
 
 const VERSION_PENALTY = -0.35;
 const SONG_BONUS = 0.03;
+/** Word sets must be this long, and this close in size, for `tokenSet` to count. */
+const TOKEN_SET_MIN_WORDS = 2;
+const TOKEN_SET_MIN_RATIO = 0.6;
+const MIN_ARTIST_SCORE = 0.5;
+/** How far below a threshold a capped score lands. */
+const CAP_MARGIN = 0.001;
+
+const wordSet = (s: string): Set<string> => new Set(s.split(/\s+/).filter(Boolean));
+
+const sameSet = <T>(a: Set<T>, b: Set<T>): boolean =>
+  a.size === b.size && [...a].every((item) => b.has(item));
 
 /** |A∩B| / min(|A|,|B|) over whitespace-separated word sets; 0 if either is empty. */
 export function tokenSet(a: string, b: string): number {
-  const left = new Set(a.split(/\s+/).filter(Boolean));
-  const right = new Set(b.split(/\s+/).filter(Boolean));
+  const left = wordSet(a);
+  const right = wordSet(b);
   if (left.size === 0 || right.size === 0) return 0;
   const shared = [...left].filter((token) => right.has(token)).length;
   return shared / Math.min(left.size, right.size);
@@ -35,6 +46,20 @@ export interface ScoreBreakdown {
   penalty: number;
 }
 
+function titleScore(a: string, b: string): number {
+  const sizes = [wordSet(a).size, wordSet(b).size];
+  const smaller = Math.min(...sizes);
+  const comparable =
+    smaller >= TOKEN_SET_MIN_WORDS && smaller / Math.max(...sizes) >= TOKEN_SET_MIN_RATIO;
+  return comparable ? Math.max(dice(a, b), tokenSet(a, b) * 0.95) : dice(a, b);
+}
+
+/** Both are remixes or edits, but not evidently the same one. */
+function differentRemix(a: ParsedTitle, b: ParsedTitle): boolean {
+  const shared = (['remix', 'edit'] as const).some((tag) => a.tags.has(tag) && b.tags.has(tag));
+  return shared && !sameSet(wordSet(a.core), wordSet(b.core));
+}
+
 export function scoreCandidate(source: Track, candidate: Track): ScoreBreakdown {
   if (source.isrc && source.isrc === candidate.isrc) {
     return { score: 1, method: 'isrc', title: 1, artist: 1, duration: 1, penalty: 0 };
@@ -42,7 +67,7 @@ export function scoreCandidate(source: Track, candidate: Track): ScoreBreakdown 
 
   const s = parseTitle(source.title, source.artists, source.provider);
   const c = parseTitle(candidate.title, candidate.artists, candidate.provider);
-  const title = Math.max(dice(s.core, c.core), tokenSet(s.core, c.core) * 0.95);
+  const title = titleScore(s.core, c.core);
 
   const sourceArtists = normalizeArtists(source.artists, source.provider);
   const candidateArtists = [
@@ -57,12 +82,17 @@ export function scoreCandidate(source: Track, candidate: Track): ScoreBreakdown 
   const artist = Math.min(1, similarity + samePrimary);
 
   const duration = durationScore(source.durationMs, candidate.durationMs);
-  const sameTags = s.tags.size === c.tags.size && [...s.tags].every((tag) => c.tags.has(tag));
-  const penalty = sameTags ? 0 : VERSION_PENALTY;
+  const sameVersion = sameSet(s.tags, c.tags) && sameSet(s.numbers, c.numbers);
+  const penalty = sameVersion ? 0 : VERSION_PENALTY;
   const kindBonus = candidate.ytKind === 'song' ? SONG_BONUS : 0;
 
   const total = 0.5 * title + 0.3 * artist + 0.2 * duration + penalty + kindBonus;
-  const score = Math.min(1, Math.max(0, total));
+  const cap = Math.min(
+    1,
+    artist < MIN_ARTIST_SCORE ? THRESHOLDS.medium - CAP_MARGIN : 1,
+    differentRemix(s, c) ? THRESHOLDS.high - CAP_MARGIN : 1,
+  );
+  const score = Math.min(cap, Math.max(0, total));
   return { score, method: 'fuzzy', title, artist, duration, penalty };
 }
 

@@ -138,6 +138,13 @@ describe('cacheEntryFor', () => {
     expect(cacheEntryFor(result({ confidence: 'none', target: undefined }), 5)).toBeNull();
   });
 
+  it('does not write a cache hit back', () => {
+    const hit = matchFromCache(track(), entry({ m: 'manual', s: 0.4 }), 'spotify');
+    expect(hit && cacheEntryFor(hit, 5)).toBeNull();
+    const skip = matchFromCache(track(), entry({ t: '', s: 0, m: 'manual' }), 'spotify');
+    expect(skip && cacheEntryFor(skip, 5)).toBeNull();
+  });
+
   it('stores a manual skip', () => {
     const skip = result({
       skipped: true,
