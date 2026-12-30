@@ -75,11 +75,15 @@ Toolchain: Node 24 and Yarn 4 via Corepack (`corepack enable`).
 - [x] `verify` is a required check on `main` (#29)
 - [ ] Human setup: Google OAuth client (#47, M2)
 - [x] Human setup, M1: Spotify allowlist confirmed
-- [ ] Human setup, M1: provide a public Apple Music `pl.u-…` link (#35)
 - [x] Phase 2 — engineering, M0 (#3–#29), complete 2026-12-30. Signed APKs build in GitHub Actions
 - [ ] Phase 2 — engineering, M1:
   - [x] Services: #30, #31, #32, #33, #34, #35. Spotify sign-in works on the web with a real account; Android is still to be tried
   - [x] Re-sync coverage: #45
-  - [x] App: #36–#44, and #119 (a chosen target playlist is never replaced)
+  - [x] App: #36–#44
+  - [x] Found while testing: #119 (a chosen target playlist is never replaced), #124 (the same recording is not added twice), #128 (copies within one service keep the exact tracks), #130 (unavailable tracks are looked up)
+  - [x] Trial with a real Spotify account on the web: a copy of about 400 tracks, then an Apple Music playlist merged into it
   - [ ] Follow-ups: #122
-  - [ ] Manual end-to-end test: #46
+  - [ ] Manual end-to-end test: #46, checklist written, still to be run
+- [ ] Phase 2 — engineering, M3:
+  - [x] Settings #60, History #59, onboarding #61, error handling #62, user guide #63
+  - [ ] First release: #64. v0.1.0 covers Spotify and Apple Music; YouTube Music (M2) comes in a later version

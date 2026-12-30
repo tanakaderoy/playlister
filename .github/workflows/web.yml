@@ -65,6 +65,10 @@ jobs:
           key: turbo-web-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-web-${{ runner.os }}-
 
+      - name: Version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - name: Export web
         run: yarn turbo run export:web --filter=@playlister/app --output-logs=errors-only
 
