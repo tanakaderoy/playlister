@@ -1,0 +1,42 @@
+{
+  "items": [
+    {
+      "id": "plCollab1",
+      "name": "Party Mix",
+      "description": "",
+      "owner": {
+        "id": "someoneelse"
+      },
+      "collaborative": true,
+      "public": null,
+      "images": [],
+      "external_urls": {
+        "spotify": "https://open.spotify.com/playlist/plCollab1"
+      },
+      "snapshot_id": "snap-plCollab1",
+      "tracks": {
+        "total": 7
+      }
+    },
+    {
+      "id": "plFollow1",
+      "name": "Focus",
+      "description": "",
+      "owner": {
+        "id": "someoneelse"
+      },
+      "collaborative": false,
+      "public": false,
+      "images": [],
+      "external_urls": {
+        "spotify": "https://open.spotify.com/playlist/plFollow1"
+      },
+      "snapshot_id": "snap-plFollow1",
+      "items": {
+        "total": 3
+      }
+    }
+  ],
+  "next": null,
+  "total": 4
+}

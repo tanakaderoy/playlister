@@ -1,6 +1,11 @@
 {
   "extends": ["../../tsconfig.base.json", "expo/tsconfig.base"],
-  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true, "types": ["expo/types"] },
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "types": ["expo/types"],
+    "moduleSuffixes": [".native", ""]
+  },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["dist", "android"]
 }

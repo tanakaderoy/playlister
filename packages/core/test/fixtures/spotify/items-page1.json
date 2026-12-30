@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "is_local": false,
+      "item": {
+        "id": "trk1",
+        "type": "track",
+        "name": "First Song",
+        "uri": "spotify:track:trk1",
+        "duration_ms": 200000,
+        "explicit": false,
+        "is_playable": true,
+        "artists": [
+          {
+            "name": "Artist One"
+          },
+          {
+            "name": "Artist Two"
+          }
+        ],
+        "album": {
+          "name": "Sample Album"
+        },
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/trk1"
+        },
+        "external_ids": {
+          "isrc": "zzaaa2600001"
+        }
+      }
+    },
+    {
+      "is_local": false,
+      "item": null
+    },
+    {
+      "is_local": true,
+      "item": {
+        "id": null,
+        "type": "track",
+        "name": "Home Recording",
+        "uri": "spotify:local:::Home+Recording:120",
+        "duration_ms": 120000,
+        "explicit": false,
+        "artists": [
+          {
+            "name": ""
+          }
+        ],
+        "album": {
+          "name": ""
+        },
+        "external_urls": {}
+      }
+    },
+    {
+      "is_local": false,
+      "item": {
+        "id": "ep1",
+        "type": "episode",
+        "name": "Sample Episode",
+        "uri": "spotify:episode:ep1",
+        "duration_ms": 1800000
+      }
+    },
+    {
+      "is_local": false,
+      "item": {
+        "id": "trk2",
+        "type": "track",
+        "name": "Second Song",
+        "uri": "spotify:track:trk2",
+        "duration_ms": 200000,
+        "explicit": false,
+        "is_playable": false,
+        "artists": [
+          {
+            "name": "Artist One"
+          }
+        ],
+        "album": {
+          "name": "Sample Album"
+        },
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/trk2"
+        }
+      }
+    }
+  ],
+  "next": "https://api.spotify.com/v1/playlists/plRoad1/items?offset=5&limit=100",
+  "total": 7
+}

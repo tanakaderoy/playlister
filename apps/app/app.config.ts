@@ -13,5 +13,5 @@ export default (): ExpoConfig => ({
     package: 'com.tanakaderoy.playlister',
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#4C47D6' },
   },
-  plugins: ['expo-router'],
+  plugins: ['expo-router', 'expo-secure-store', './plugins/withAndroidRelease.js'],
 });

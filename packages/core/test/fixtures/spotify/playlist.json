@@ -1,0 +1,18 @@
+{
+  "id": "37i9dQZF1DXcBWIGoYBM5M",
+  "name": "Shared Sample",
+  "description": "Sample description",
+  "owner": {
+    "id": "someoneelse"
+  },
+  "collaborative": false,
+  "public": true,
+  "images": [],
+  "external_urls": {
+    "spotify": "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+  },
+  "snapshot_id": "snap-37i9dQZF1DXcBWIGoYBM5M",
+  "items": {
+    "total": 5
+  }
+}

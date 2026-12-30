@@ -213,43 +213,51 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 ### 4.1 Normalization (`match/normalize.ts`)
 
 `normalizeText(s)` — applied to titles, artists, albums, playlist names:
-1. `s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')` (strip Latin-style diacritics only, so `が` stays distinct from `か` and Indic vowel signs survive), lowercase.
+1. `normalize('NFKD')`, strip combining marks (U+0300–036F) that follow a Latin or Greek letter, `normalize('NFC')` (so `й` stays distinct from `и`, `が` from `か`, and Indic vowel signs survive), lowercase.
 2. Replace `&` → ` and `, `+` → ` and `, `’` / `‘` / `` ` `` → `'`, then remove `'`.
 3. Replace any char not `[\p{L}\p{N}\p{M}]` with a space, drop marks that follow no letter or number (e.g. emoji variation selectors); collapse whitespace; trim. The result may be `''`.
 
-`parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag> }`:
+`parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag>; numbers: Set<string>; dropped: string }`:
 1. **YouTube cleanup first** (only when `provider === 'youtube-music'`): if the title matches `^(.+?)\s[-–—]\s(.+)$` and the left part fuzzy-equals (Dice ≥ 0.8) one of the artists, keep only the right part. Remove noise segments (case-insensitive) in `()`/`[]` or after `|`: `official (music )?video`, `official audio`, `official lyric video`, `lyrics?`, `audio`, `video`, `visualizer`, `hd`, `hq`, `4k`, `mv`, `m/v`.
 2. **Featured artists**: repeatedly extract and remove credits, then split X on `,`, ` & `, ` and `, ` x `. Two forms (case-insensitive):
    - bracketed: `(feat. X)`, `[ft. X]`, `(featuring X)`, `(with X)`. `with` introduces a credit only in this form.
    - unbracketed: `feat. X`, `ft. X`, `featuring X`, where the keyword is not part of a longer word (`Soft Rock` has none). X ends before a dash separator (` - `, ` – `, ` — `) or an opening or closing bracket.
 3. **Version tags** — detect (anywhere in title, including ` - ` suffixes and brackets) and record into `tags`:
    `live`, `remix`, `acoustic`, `instrumental`, `karaoke`, `demo`, `cover`, `sped up`, `slowed`, `reverb`, `extended`, `a cappella`/`acapella`, `orchestral`, `piano version`, `unplugged`, `edit` (except `radio edit`).
-4. **Strip neutral suffixes** (removed, not recorded): `remaster(ed)?( \d{4})?`, `\d{4} remaster(ed)?`, `remastered version` (optional year before or after), `radio edit`, `single version`, `album version`, `mono`, `stereo`, `deluxe( edition)?`, `bonus track`, `explicit`, `clean`, `original mix`, `from ".*"` / `from the .* soundtrack`. Pattern applies to ` - <suffix>` and bracketed forms.
-5. Remove all remaining bracketed segments **only if** they contain no tag word; then `normalizeText`.
+4. **Strip neutral suffixes** (removed, not recorded): `remaster(ed)?( \d{4})?`, `\d{4} remaster(ed)?`, `remastered version` (optional year before or after), `radio edit`, `single version`, `album version`, `mono`, `stereo`, `deluxe( edition)?`, `bonus track`, `explicit`, `clean`, `original mix`, `\d{4} mix`, `from ".*"` / `from the .* soundtrack`. Pattern applies to ` - <suffix>` and bracketed forms.
+5. Remove all remaining bracketed segments **only if** they contain no tag word. Then repeatedly remove a trailing ` - <subtitle>` that has no tag word and no part number (a number following `part`, `pt`, `vol`, `volume` or `chapter`) and is not inside brackets. In a YouTube title this applies only when step 1 removed an `Artist - ` prefix, since otherwise the dash may separate artist and title. The removed brackets and subtitles, normalized and sorted, are returned as `dropped`. Then `normalizeText` the rest. `parseStrictTitle` (dedupe) skips this step.
 6. A non-empty title never yields an empty core: fall back to `normalizeText(rawTitle)`, and if that is also empty, to the trimmed, lowercased raw title.
 
 `normalizeArtists(artists, provider)`:
 - Split each entry on `,`, ` & `, ` and `, ` x `, ` feat. `, ` ft. `; YouTube: strip trailing ` - Topic`, `VEVO` suffix (`/vevo$/i`), `official`.
 - `normalizeText`, drop leading `the `, dedupe, keep order (primary first).
 
-`normalizePlaylistName(name)` = `normalizeText(name)` (used for find-by-name; exact equality).
+`normalizePlaylistName(name)` = `normalizeText(name)`, or the trimmed, lowercased raw name when that is empty (e.g. an emoji-only name) (used for find-by-name; exact equality).
 
 ### 4.2 Scoring (`match/score.ts`)
 
-Similarity primitive: **Sørensen–Dice on character bigrams** of the normalized strings (`dice(a, b)` ∈ [0,1], `dice('', '') = 0`). Token-set variant: `tokenSet(a, b) = |A∩B| / min(|A|,|B|)` on word sets.
+Similarity primitive: **Sørensen–Dice on character bigrams** of the normalized strings (`dice(a, b)` ∈ [0,1], `dice('', '') = 0`). Token-set variant: `tokenSet(a, b) = |A∩B| / min(|A|,|B|)` on word sets. It counts towards the title score only when the smaller word set has at least 2 words and is at least 0.6 times the size of the larger; otherwise a one-word title would match every title containing it.
 
 ```
-titleScore    = max(dice(src.core, cand.core), tokenSet(src.core, cand.core) * 0.95)
+titleScore    = dice(src.core, cand.core), or if the word sets are comparable (see above)
+                max(dice, tokenSet(src.core, cand.core) * 0.95)
 artistScore   = max over (s in srcArtists, c in candArtists ∪ cand.featured) of dice(s, c)
                 (+0.1, capped at 1, if the primary artists are equal)
 durationScore = unknown on either side → 0.5
                 |Δ| ≤ 2 s → 1.0 ; ≤ 5 s → 0.8 ; ≤ 10 s → 0.5 ; ≤ 20 s → 0.2 ; else 0
-versionPenalty = symmetric difference of tag sets is non-empty → −0.35
+versionPenalty = the tag sets differ, or the number sets differ → −0.35 (once)
 kindBonus      = cand.ytKind === 'song' → +0.03
 score = clamp01(0.50·titleScore + 0.30·artistScore + 0.20·durationScore + versionPenalty + kindBonus)
+titleScore < 0.6 or artistScore < 0.5 → score capped at 0.699 (none)
+the two sides' `dropped` text differs → score capped at 0.849 (never high)
+remix or edit tag on both sides, and the core word sets differ → score capped at 0.849 (never high)
 ```
 
-ISRC rule: if both sides have `isrc` and they are equal → `score = 1`, `method = 'isrc'` (no fuzzy scoring).
+Number sets: the pure-digit words of the title, plus roman numerals i–x directly after `part`, `pt`, `vol`, `volume` or `chapter`, read as digits (`Pt. II` = `Part 2`). They are read after featured credits, neutral suffixes and YouTube noise are removed, but before untagged brackets are dropped. Inside brackets only a number following one of those words counts, so `(2019)` is ignored.
+
+Joined artist names: providers split credits differently (`Earth, Wind & Fire`), so `artistScore` also compares each side's normalized artists joined in order, without the words `and` and `the`, with the other side's joined string and with its individual artists. The primary-artist bonus applies when the joined strings are equal too.
+
+ISRC rule: if both sides have `isrc` and they are equal → `score = 1`, `method = 'isrc'` (no fuzzy scoring, penalties or caps).
 
 Thresholds:
 
@@ -295,7 +303,7 @@ Algorithm per unique source track:
 2. **Spotify target**: if `isrc` → search `q=isrc:<ISRC>&type=track&limit=5`; first playable result → `exact`. Otherwise `q=track:"<core title>" artist:"<primary artist>"&type=track&limit=10`; if best < 0.70 retry plain `q=<core title> <primary artist>`.
 3. **YouTube Music target**: query `<primary artist> <core title>` with filter `song` (top 5); if best < 0.70, same query with filter `video` (top 5), merged.
 4. Score all candidates (§4.2), pick max; ties → shorter duration delta, then earlier rank.
-5. Write cache entry for `exact/high/medium`; for `none` store nothing (so later syncs retry).
+5. Write cache entry for `exact/high/medium`; for `none` store nothing (so later syncs retry). Cache hits (`method: 'cache'`) are never written back, so a manual pick keeps `m: 'manual'`.
 
 ## 5. Dedupe (`dedupe.ts`)
 
@@ -358,7 +366,7 @@ export function buildSyncPlan(input: {
 }): SyncPlan;
 ```
 
-Rules: a target id is "present" if any target entry has that `track.id`. Two source tracks matching the same target id add it once. Mode is **merge** only: tracks in the target that are not in the source are never removed (mirror mode is a future option).
+Rules: a target id is "present" if any target entry has that `track.id`. Two source tracks matching the same target id add it once. `flagged` leaves out manual matches, and cached ones whose target is already present (they were shown in an earlier sync). A soft duplicate that a source track matches is never removed completely, or the next sync would add it again. Known limit: a second interruption while restoring can put a restored track in a slightly wrong place; no track is lost. Mode is **merge** only: tracks in the target that are not in the source are never removed (mirror mode is a future option).
 
 Playlist links:
 
