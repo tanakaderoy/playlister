@@ -141,6 +141,12 @@ describe('mapApplePlaylist', () => {
     const resource = { id: 'pl.abc', relationships: { tracks: { data: [song] } } };
     expect(mapApplePlaylist(resource, 'us', EDITORIAL_URL).trackCount).toBe(1);
   });
+
+  it('leaves the count unknown when only the first page is included', () => {
+    const tracks = { next: '/next?offset=100', data: [song] };
+    const resource = { id: 'pl.abc', relationships: { tracks } };
+    expect(mapApplePlaylist(resource, 'us', EDITORIAL_URL).trackCount).toBeUndefined();
+  });
 });
 
 function setup(body: unknown = {}) {

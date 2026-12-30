@@ -28,7 +28,7 @@ export interface ApplePlaylistResource {
     url?: string;
   };
   relationships?: {
-    tracks?: { meta?: { total?: number }; data?: AppleSongResource[] };
+    tracks?: { next?: string; meta?: { total?: number }; data?: AppleSongResource[] };
   };
 }
 
@@ -77,7 +77,8 @@ export function mapApplePlaylist(
     provider: 'apple-music',
     name: attributes.name ?? '',
     description: attributes.description?.standard,
-    trackCount: tracks?.meta?.total ?? tracks?.data?.length,
+    // With a `next` page, `data` is only the first part, so its length would be wrong.
+    trackCount: tracks?.meta?.total ?? (tracks?.next ? undefined : tracks?.data?.length),
     isOwned: false,
     isPublic: true,
     imageUrl: attributes.artwork?.url?.replace('{w}', '300').replace('{h}', '300'),
