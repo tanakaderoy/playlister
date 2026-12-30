@@ -10,6 +10,8 @@ const ORIGIN = 'https://music.apple.com';
 const PAGES = [`${ORIGIN}/us/browse`, `${ORIGIN}/us/new`];
 /** A cached token with less than this left is replaced. */
 const REFRESH_MARGIN_MS = 24 * 60 * 60 * 1000;
+/** A stalled request must fail before the platform kills the function. */
+const REQUEST_TIMEOUT_MS = 4000;
 
 let cached: { token: string; exp: number } | null = null;
 
@@ -42,7 +44,10 @@ export function findWebPlayToken(js: string): { token: string; exp: number } | n
 /** Body of a successful GET, or null when Apple answers with an error status. */
 async function getText(url: string, fetchFn: typeof fetch): Promise<string | null> {
   try {
-    const res = await fetchFn(url, { headers: { 'User-Agent': APPLE_UA } });
+    const res = await fetchFn(url, {
+      headers: { 'User-Agent': APPLE_UA },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
     return res.ok ? await res.text() : null;
   } catch (cause) {
     throw new ProviderError({
