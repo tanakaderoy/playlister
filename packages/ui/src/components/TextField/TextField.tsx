@@ -11,6 +11,7 @@ export interface TextFieldProps {
   label: string; // always visible above the field (no placeholder-as-label)
   value: string;
   onChangeText: (v: string) => void;
+  onBlur?: () => void;
   placeholder?: string;
   helperText?: string; // below, textMuted
   errorText?: string; // replaces helperText, danger, sets invalid state
@@ -34,6 +35,7 @@ export function TextField({
   label,
   value,
   onChangeText,
+  onBlur,
   placeholder,
   helperText,
   errorText,
@@ -117,7 +119,10 @@ export function TextField({
           value={value}
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           selectionColor={Platform.OS === 'web' ? undefined : colors.focus}

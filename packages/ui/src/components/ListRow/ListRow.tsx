@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, View, type ViewStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radii, space } from '../../tokens';
 import { Icon } from '../Icon';
@@ -15,11 +15,15 @@ export interface ListRowProps {
   onPress?: () => void;
   divider?: boolean; // 1px `border` inset from left by leading width + space.md
   disabled?: boolean;
+  role?: 'radio' | 'button'; // default 'button'; needs onPress
+  selected?: boolean; // radio state; the caller draws it, e.g. with `trailing`
   testID?: string;
 }
 
 const MIN_HEIGHT = 56;
 const MIN_HEIGHT_WITH_SUBTITLE = 64;
+
+type KeyEvent = { key: string; preventDefault: () => void };
 
 export function ListRow({
   title,
@@ -30,11 +34,14 @@ export function ListRow({
   onPress,
   divider = false,
   disabled = false,
+  role = 'button',
+  selected = false,
   testID,
 }: ListRowProps) {
   const theme = useTheme();
   const [leadingWidth, setLeadingWidth] = useState(0);
   const label = subtitle ? `${title}, ${subtitle}` : title;
+  const radio = role === 'radio';
 
   const base: ViewStyle = {
     flexDirection: 'row',
@@ -104,9 +111,22 @@ export function ListRow({
       onPress={disabled ? undefined : onPress}
       disabled={disabled}
       android_ripple={disabled ? undefined : androidRipple(theme)}
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={radio ? { disabled, selected } : { disabled }}
+      // react-native-web ignores `accessibilityState`, and a radio is announced as checked.
+      aria-checked={radio ? selected : undefined}
+      {...(Platform.OS === 'web' &&
+        radio && {
+          // It also only maps Space to a press for some roles, not radios.
+          onKeyDown: (event: object) => {
+            // react-native-web passes the DOM event, which React Native's types don't describe.
+            const { key, preventDefault } = event as KeyEvent;
+            if (key !== ' ' || disabled) return;
+            preventDefault.call(event);
+            onPress();
+          },
+        })}
       style={(state) => [
         base,
         pressableLayers(state, theme, { radius: radii.none, disabled }).style,

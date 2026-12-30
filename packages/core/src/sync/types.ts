@@ -78,6 +78,8 @@ export interface SyncJob {
   options: SyncOptions;
   /** D6 */
   linkId?: string;
+  /** D6: share URL of the source (Apple), saved on the link for "Sync again". */
+  sourceUrl?: string;
 
   sourceCursor: string | null;
   sourceTracks: Track[];
