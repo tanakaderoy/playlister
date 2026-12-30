@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // Not only for types: Netlify's bundler leaves package imports external, and core is
+    // TypeScript source that Node cannot load. This mapping makes it inline core instead.
+    "paths": { "@playlister/core": ["../../packages/core/src/index.ts"] }
+  },
+  "include": ["handlers", "lib", "test"]
+}

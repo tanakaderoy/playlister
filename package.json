@@ -16,7 +16,7 @@
     "postinstall": "lefthook install",
     "dev:web": "yarn workspace @playlister/app web",
     "dev:android": "yarn workspace @playlister/app android",
-    "dev:functions": "netlify dev --offline --port 8888",
+    "dev:functions": "netlify dev --offline --filter @playlister/functions --framework '#static' --port 8888",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "turbo run typecheck",
