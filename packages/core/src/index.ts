@@ -3,6 +3,15 @@ export type * from './match/types';
 export type * from './model';
 export type * from './providers/types';
 export type * from './storage';
+export * from './storage/matchCache';
+export * from './storage/memory';
+export {
+  createHistoryRepo,
+  createJobsRepo,
+  createLinksRepo,
+  createSettingsRepo,
+  TERMINAL_PHASES,
+} from './storage/repos';
 export * from './sync/types';
 export * from './util/http';
 export * from './util/ids';
