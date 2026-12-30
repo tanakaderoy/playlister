@@ -51,6 +51,8 @@ const snapshot = () => current;
 export const currentDraft = snapshot;
 const update = (patch: Partial<TransferDraft>) => set(applyPatch(current, patch));
 const reset = () => set({});
+/** Fills the draft in before the wizard is opened part of the way through. */
+export const prefillDraft = (draft: TransferDraft) => set(draft);
 
 /** Playlists chosen from one Spotify account must not carry over to another. */
 function dropSpotifyChoices() {

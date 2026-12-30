@@ -1,0 +1,100 @@
+import { type PlaylistLink, ProviderError } from '@playlister/core';
+import { Button, space, useToast } from '@playlister/ui';
+import { useNavigation, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { getProvider } from '../../sync/providers';
+import { useSyncAgain } from '../../sync/useSyncAgain';
+import { prefillDraft } from '../../transfer/draft';
+import { signedInCall } from '../../transfer/usePlaylists';
+import { serviceName } from '../job/phaseLabels';
+
+function loadError(link: PlaylistLink, error: unknown): string {
+  const service = serviceName(link.source.provider);
+  const code = error instanceof ProviderError ? error.code : undefined;
+  if (code === 'auth_invalid' || code === 'auth_expired') {
+    return `Connect ${service} again to change the target.`;
+  }
+  if (code === 'not_found') return `Couldn't find "${link.name}" on ${service} any more.`;
+  return `Couldn't load "${link.name}" from ${service}. Try again.`;
+}
+
+/** Opens the wizard at the destination step, with this link's source. */
+function useChangeTarget(link: PlaylistLink) {
+  const router = useRouter();
+  const navigation = useNavigation();
+  const toast = useToast();
+  const [loading, setLoading] = useState(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function changeTarget() {
+    setLoading(true);
+    const { provider, playlistId } = link.source;
+    try {
+      const source = getProvider(provider);
+      const sourcePlaylist = await signedInCall(source, () =>
+        source.getPlaylist({ provider, id: playlistId }),
+      );
+      // The user may have gone elsewhere while this waited.
+      if (!mounted.current || !navigation.isFocused()) return;
+      prefillDraft({
+        sourceProvider: provider,
+        sourcePlaylist,
+        sourceUrl: link.sourceUrl,
+        targetProvider: link.target.provider,
+      });
+      router.push('/transfer/destination');
+    } catch (error) {
+      console.warn('Could not load the source playlist.', error);
+      toast.show({ message: loadError(link, error), tone: 'danger' });
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }
+
+  return { loading, changeTarget };
+}
+
+/** "Sync again" and "Change target playlist". Stacked, the primary one comes first. */
+export function LinkActions({ link, stacked }: { link: PlaylistLink; stacked: boolean }) {
+  const { busyId, syncAgain } = useSyncAgain();
+  const { loading, changeTarget } = useChangeTarget(link);
+
+  const primary = (
+    <Button
+      label="Sync again"
+      iconLeft="refresh-cw"
+      fullWidth={stacked}
+      loading={busyId !== undefined}
+      onPress={() => syncAgain(link)}
+    />
+  );
+  const secondary = (
+    <Button
+      variant="secondary"
+      label="Change target playlist"
+      fullWidth={stacked}
+      loading={loading}
+      onPress={changeTarget}
+    />
+  );
+
+  return (
+    <View style={stacked ? styles.stacked : styles.inline}>
+      {stacked ? primary : secondary}
+      {stacked ? secondary : primary}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stacked: { gap: space.sm },
+  inline: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
+});

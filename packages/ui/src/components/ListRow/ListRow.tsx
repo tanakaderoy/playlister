@@ -8,6 +8,7 @@ import { Text } from '../Text';
 
 export interface ListRowProps {
   title: string;
+  titleLines?: number; // default 1
   subtitle?: string; // 1 line, textMuted
   leading?: ReactNode; // icon (20) / ServiceBadge / artwork
   trailing?: ReactNode; // value text, Switch, chevron, Button sm
@@ -27,6 +28,7 @@ type KeyEvent = { key: string; preventDefault: () => void };
 
 export function ListRow({
   title,
+  titleLines = 1,
   subtitle,
   leading,
   trailing,
@@ -63,7 +65,7 @@ export function ListRow({
         accessible={!onPress}
         accessibilityRole={onPress ? undefined : 'text'}
       >
-        <Text numberOfLines={1}>{title}</Text>
+        <Text numberOfLines={titleLines}>{title}</Text>
         {subtitle ? (
           <Text variant="footnote" color="textMuted" numberOfLines={1}>
             {subtitle}
