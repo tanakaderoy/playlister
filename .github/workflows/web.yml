@@ -1,0 +1,107 @@
+name: Web
+
+on:
+  pull_request:
+    paths: &web_paths
+      - "apps/app/**"
+      - "!apps/app/plugins/**"
+      - "packages/**"
+      - "netlify/**"
+      - "netlify.toml"
+      - "package.json"
+      - "yarn.lock"
+      - "turbo.json"
+      - ".github/workflows/web.yml"
+      - ".github/actions/**"
+  push:
+    branches: [main]
+    paths: *web_paths
+    tags: ["v*"] # path filters are not evaluated for tag pushes
+  workflow_dispatch:
+    inputs:
+      production:
+        description: Deploy to production (costs 15 Netlify credits)
+        type: boolean
+        default: false
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  DO_NOT_TRACK: 1
+
+jobs:
+  deploy:
+    # Secrets are not available to fork or Dependabot PRs, so those skip the deploy.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      EXPO_PUBLIC_SPOTIFY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_SPOTIFY_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
+      EXPO_PUBLIC_API_BASE_URL: "" # same origin on web
+      EXPO_PUBLIC_WEB_ORIGIN: ${{ vars.WEB_ORIGIN || 'https://playlister-app.netlify.app' }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Restore Turbo cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-web-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-web-${{ runner.os }}-
+
+      - name: Export web
+        run: yarn turbo run export:web --filter=@playlister/app --output-logs=errors-only
+
+      - name: Choose deploy target
+        id: target
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* || "${{ inputs.production }}" == "true" ]]; then
+            echo "args=--prod" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            echo "args=--alias pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=--alias main" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The CLI sees a monorepo and needs --filter. That makes it resolve --functions from
+      # netlify/functions (but --dir still from the repo root), hence the absolute path.
+      - name: Deploy to Netlify
+        id: deploy
+        run: |
+          yarn netlify deploy \
+            --filter @playlister/functions \
+            --no-build \
+            --dir apps/app/dist \
+            --functions "$GITHUB_WORKSPACE/netlify/functions/handlers" \
+            --site "$NETLIFY_SITE_ID" \
+            --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}" \
+            ${{ steps.target.outputs.args }} \
+            --json > deploy.json
+          url=$(node -p "const d=require('./deploy.json'); d.deploy_url || d.url")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment preview URL
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --edit-last --create-if-none \
+            --body "Preview: ${{ steps.deploy.outputs.url }} (OAuth logins don't work on previews; use main-- or production)"
