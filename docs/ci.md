@@ -188,13 +188,16 @@ jobs:
             echo "args=--alias main" >> "$GITHUB_OUTPUT"
           fi
 
+      # The CLI sees a monorepo and needs --filter. That makes it resolve --functions from
+      # netlify/functions (but --dir still from the repo root), hence the absolute path.
       - name: Deploy to Netlify
         id: deploy
         run: |
           yarn netlify deploy \
+            --filter @playlister/functions \
             --no-build \
             --dir apps/app/dist \
-            --functions netlify/functions/handlers \
+            --functions "$GITHUB_WORKSPACE/netlify/functions/handlers" \
             --site "$NETLIFY_SITE_ID" \
             --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}" \
             ${{ steps.target.outputs.args }} \
@@ -202,6 +205,10 @@ jobs:
           url=$(node -p "const d=require('./deploy.json'); d.deploy_url || d.url")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # A wrong functions path only makes the CLI warn, so check that the functions are live.
+      - name: Check the deployed functions
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "${{ steps.deploy.outputs.url }}/api/health"
 
       - name: Comment preview URL
         if: github.event_name == 'pull_request'
