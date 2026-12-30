@@ -217,15 +217,15 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 2. Replace `&` → ` and `, `+` → ` and `, `’` / `‘` / `` ` `` → `'`, then remove `'`.
 3. Replace any char not `[\p{L}\p{N}\p{M}]` with a space, drop marks that follow no letter or number (e.g. emoji variation selectors); collapse whitespace; trim. The result may be `''`.
 
-`parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag>; numbers: Set<string> }`:
+`parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag>; numbers: Set<string>; dropped: string }`:
 1. **YouTube cleanup first** (only when `provider === 'youtube-music'`): if the title matches `^(.+?)\s[-–—]\s(.+)$` and the left part fuzzy-equals (Dice ≥ 0.8) one of the artists, keep only the right part. Remove noise segments (case-insensitive) in `()`/`[]` or after `|`: `official (music )?video`, `official audio`, `official lyric video`, `lyrics?`, `audio`, `video`, `visualizer`, `hd`, `hq`, `4k`, `mv`, `m/v`.
 2. **Featured artists**: repeatedly extract and remove credits, then split X on `,`, ` & `, ` and `, ` x `. Two forms (case-insensitive):
    - bracketed: `(feat. X)`, `[ft. X]`, `(featuring X)`, `(with X)`. `with` introduces a credit only in this form.
    - unbracketed: `feat. X`, `ft. X`, `featuring X`, where the keyword is not part of a longer word (`Soft Rock` has none). X ends before a dash separator (` - `, ` – `, ` — `) or an opening or closing bracket.
 3. **Version tags** — detect (anywhere in title, including ` - ` suffixes and brackets) and record into `tags`:
    `live`, `remix`, `acoustic`, `instrumental`, `karaoke`, `demo`, `cover`, `sped up`, `slowed`, `reverb`, `extended`, `a cappella`/`acapella`, `orchestral`, `piano version`, `unplugged`, `edit` (except `radio edit`).
-4. **Strip neutral suffixes** (removed, not recorded): `remaster(ed)?( \d{4})?`, `\d{4} remaster(ed)?`, `remastered version` (optional year before or after), `radio edit`, `single version`, `album version`, `mono`, `stereo`, `deluxe( edition)?`, `bonus track`, `explicit`, `clean`, `original mix`, `from ".*"` / `from the .* soundtrack`. Pattern applies to ` - <suffix>` and bracketed forms.
-5. Remove all remaining bracketed segments **only if** they contain no tag word; then `normalizeText`.
+4. **Strip neutral suffixes** (removed, not recorded): `remaster(ed)?( \d{4})?`, `\d{4} remaster(ed)?`, `remastered version` (optional year before or after), `radio edit`, `single version`, `album version`, `mono`, `stereo`, `deluxe( edition)?`, `bonus track`, `explicit`, `clean`, `original mix`, `\d{4} mix`, `from ".*"` / `from the .* soundtrack`. Pattern applies to ` - <suffix>` and bracketed forms.
+5. Remove all remaining bracketed segments **only if** they contain no tag word. Then repeatedly remove a trailing ` - <subtitle>` that has no tag word and no part number (a number following `part`, `pt`, `vol`, `volume` or `chapter`) and is not inside brackets. In a YouTube title this applies only when step 1 removed an `Artist - ` prefix, since otherwise the dash may separate artist and title. The removed brackets and subtitles, normalized and sorted, are returned as `dropped`. Then `normalizeText` the rest. `parseStrictTitle` (dedupe) skips this step.
 6. A non-empty title never yields an empty core: fall back to `normalizeText(rawTitle)`, and if that is also empty, to the trimmed, lowercased raw title.
 
 `normalizeArtists(artists, provider)`:
@@ -248,7 +248,8 @@ durationScore = unknown on either side → 0.5
 versionPenalty = the tag sets differ, or the number sets differ → −0.35 (once)
 kindBonus      = cand.ytKind === 'song' → +0.03
 score = clamp01(0.50·titleScore + 0.30·artistScore + 0.20·durationScore + versionPenalty + kindBonus)
-artistScore < 0.5 → score capped at 0.699 (none)
+titleScore < 0.6 or artistScore < 0.5 → score capped at 0.699 (none)
+the two sides' `dropped` text differs → score capped at 0.849 (never high)
 remix or edit tag on both sides, and the core word sets differ → score capped at 0.849 (never high)
 ```
 
@@ -309,15 +310,17 @@ export function identityKey(t: Track): string;
 // 'isrc:' + isrc            if isrc
 // 'id:' + provider + ':' + id  otherwise for exact same-provider identity
 export function softKey(t: Track): string;
-// normalized core title + '|' + primary normalized artist + '|' + Math.round((durationMs ?? 0) / 3000)
+// core + '|' + primary normalized artist + '|' + featured artists (sorted, ',') + '|' + Math.round((durationMs ?? 0) / 3000)
 
-export function dedupeSource(tracks: Track[]): { unique: Track[]; dropped: number };
-export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boolean }): RemoveTarget[];
+export function dedupeSource(tracks: Track[]): { unique: Track[]; unplayable: Track[]; dropped: number };
+export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boolean }): PlaylistEntry[];
+// the extra occurrences (entries to remove), by ascending position
 ```
 
-- **Source**: drop non-`playable` tracks (reported as unmatched with reason `unplayable`), then keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums).
-- **Target hard duplicates** (only when `options.removeDuplicates` is on; default **off**): group entries by `track.id`; keep the lowest `position`; every other occurrence → `RemoveTarget`.
-- **Target soft duplicates** (setting `aggressiveDedupe`, default **off**): additionally group by `isrc` (Spotify) or `softKey`; keep lowest position.
+- **Source**: set non-`playable` tracks aside in `unplayable` (reported as unmatched with reason `unplayable`), then keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums). `dropped` counts the playable duplicates removed.
+- **`softKey` core**: from `parseStrictTitle`, which drops only the neutral suffixes (remaster, radio edit, clean/explicit, …) and featured credits and keeps all other bracketed text, so `(Part 1)`/`(Part 2)`, `(Reprise)` or `(Club Mix)` stay distinct. Featured artists are part of the key. Durations on either side of a bucket edge are not matched, which only misses a duplicate.
+- **Target hard duplicates** (only when `options.removeDuplicates` is on; default **off**): group entries by `track.id`; keep the lowest `position`; every other occurrence is returned. Empty ids never match.
+- **Target soft duplicates** (setting `aggressiveDedupe`, default **off**): additionally group the survivors by `isrc` (Spotify), then by `softKey`; keep lowest position. Both soft passes skip unplayable entries, so one is never kept in place of a playable track. The `softKey` pass also skips entries without a duration.
 - **Spotify removal caveat**: `DELETE /playlists/{id}/items` removes **all** occurrences of a URI. Therefore for each duplicated Spotify track: remove the URI once, then re-insert one copy with `POST /items { uris:[uri], position: <first position> }`. The plan represents this as one `RemoveTarget` plus one `reinsert` entry (see `SyncPlan.reinserts`). Process duplicate groups in ascending first-position order and recompute positions after each removal.
 - **Interrupted reinserts must never lose a track**: outstanding reinserts are persisted in `SyncJob.pendingReinserts` before the first DELETE and restored on resume, retry or cancel (§7.2 "Reinsert safety").
 - **YouTube removal**: by `entryId` (setVideoId / playlistItem id) — removes exactly the extra occurrences.

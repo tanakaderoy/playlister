@@ -117,7 +117,7 @@ describe('scoreCandidate guards', () => {
   ])('does not treat %s as %s on a shared word', (a, b) => {
     const result = score({ title: a }, { title: b });
     expect(result.title).toBeLessThan(0.6);
-    expect(result.confidence).not.toBe('high');
+    expect(result.confidence).toBe('none');
   });
 
   it('still uses the word sets for close multi-word titles', () => {
@@ -136,10 +136,29 @@ describe('scoreCandidate guards', () => {
   });
 
   it('reads roman and arabic part numbers as equal', () => {
-    const result = score({ title: 'Song, Pt. II' }, { title: 'Song (Part 2)' });
+    const result = score({ title: 'Exchange, Pt. II' }, { title: 'Exchange (Part 2)' });
     expect(result.penalty).toBe(0);
     // Not `high`: the titles themselves still differ by the part wording.
     expect(result.confidence).toBe('medium');
+  });
+
+  it.each([
+    ['Love Story', "Love Story (Taylor's Version)"],
+    ['Hello', 'Hello - From the Vault'],
+    ['Song - Morning', 'Song - Night'],
+  ])('flags %s against %s for review', (a, b) => {
+    expect(score({ title: a }, { title: b }).confidence).toBe('medium');
+    expect(score({ title: b }, { title: a }).confidence).toBe('medium');
+  });
+
+  it.each([
+    [
+      'Sunflower - Spider-Man: Into the Spider-Verse',
+      'Sunflower (Spider-Man: Into the Spider-Verse)',
+    ],
+    ['Africa - 2019 Mix', 'Africa'],
+  ])('accepts %s as %s', (a, b) => {
+    expect(score({ title: a }, { title: b }).confidence).toBe('high');
   });
 
   it('applies the version penalty once', () => {

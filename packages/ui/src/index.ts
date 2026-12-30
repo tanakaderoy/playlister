@@ -8,6 +8,7 @@ export {
   MatchStatusChip,
   type MatchStatusChipProps,
 } from './components/MatchStatusChip';
+export { PlaylistRow, type PlaylistRowProps } from './components/PlaylistRow';
 export { ProgressBar, type ProgressBarProps } from './components/ProgressBar';
 export { SegmentedControl, type SegmentedControlProps } from './components/SegmentedControl';
 export {
@@ -16,8 +17,14 @@ export {
   type ServiceBadgeProps,
   type ServiceId,
 } from './components/ServiceBadge';
+export {
+  type ConnectionState,
+  ServiceConnectCard,
+  type ServiceConnectCardProps,
+} from './components/ServiceConnectCard';
 export { Switch, type SwitchProps } from './components/Switch';
 export { Text, type TextProps } from './components/Text';
+export { TRACK_ROW_HEIGHT, TrackRow, type TrackRowProps } from './components/TrackRow';
 export {
   formatCount,
   formatElapsed,

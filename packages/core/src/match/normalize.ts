@@ -24,6 +24,8 @@ export interface ParsedTitle {
   tags: Set<VersionTag>;
   /** Part, volume and other numbers, as digit strings. */
   numbers: Set<string>;
+  /** Normalized untagged brackets and subtitles left out of the core; '' if none. */
+  dropped: string;
 }
 
 export function normalizeText(s: string): string {
@@ -94,14 +96,16 @@ const BRACKETED_NOISE = new RegExp(
 );
 const NOISE_WORD = word(NOISE);
 
+/** The `Title` of `Artist - Title` when the left part names one of the artists. */
+function afterArtistPrefix(rawTitle: string, artists: string[]): string | undefined {
+  const [, left, right] = /^(.+?)\s[-–—]\s(.+)$/.exec(rawTitle) ?? [];
+  if (left === undefined) return undefined;
+  const prefix = normalizeText(left);
+  return artists.some((artist) => dice(prefix, normalizeText(artist)) >= 0.8) ? right : undefined;
+}
+
 function cleanYouTubeTitle(rawTitle: string, artists: string[]): string {
-  let title = rawTitle;
-  const [, left, right] = /^(.+?)\s[-–—]\s(.+)$/.exec(title) ?? [];
-  if (left !== undefined && right !== undefined) {
-    const prefix = normalizeText(left);
-    if (artists.some((artist) => dice(prefix, normalizeText(artist)) >= 0.8)) title = right;
-  }
-  title = title.replace(BRACKETED_NOISE, ' ');
+  const title = (afterArtistPrefix(rawTitle, artists) ?? rawTitle).replace(BRACKETED_NOISE, ' ');
   const segments = title.split('|');
   const noiseAt = segments.findIndex((segment, i) => i > 0 && NOISE_WORD.test(segment));
   return noiseAt === -1 ? title : segments.slice(0, noiseAt).join('|');
@@ -140,6 +144,7 @@ const NEUTRAL = [
   'explicit',
   'clean',
   'original mix',
+  '\\d{4} mix',
   'from "[^"]*"',
   'from the [^()\\[\\]]*? soundtrack',
 ].join('|');
@@ -151,6 +156,13 @@ const DASHED_NEUTRAL = new RegExp(
   'gi',
 );
 const BRACKETED = /\([^()[\]]*\)|\[[^()[\]]*\]/g;
+
+const stripNeutral = (title: string): string =>
+  title.replace(BRACKETED_NEUTRAL, ' ').replace(DASHED_NEUTRAL, '');
+
+// A non-empty title never yields an empty core.
+const toCore = (stripped: string, rawTitle: string): string =>
+  normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
 
 const PART_WORDS = new Set(['part', 'pt', 'vol', 'volume', 'chapter']);
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
@@ -174,17 +186,52 @@ function findNumbers(title: string): Set<string> {
   return numbers;
 }
 
+const TRAILING_SUBTITLE = /^(.*\S)\s+[-–—]\s+(.+)$/;
+
+/** Untagged brackets and, if `subtitles`, trailing " - x" parts with no tag or part number. */
+function dropUntagged(title: string, subtitles: boolean): { kept: string; dropped: string } {
+  const removed: string[] = [];
+  let kept = title.replace(BRACKETED, (segment) => {
+    if (findTags(segment).size > 0) return segment;
+    removed.push(segment);
+    return ' ';
+  });
+  while (subtitles) {
+    const [, head = '', tail = ''] = TRAILING_SUBTITLE.exec(kept.trim()) ?? [];
+    // A closing bracket left over means the dash sits inside a bracketed segment.
+    const insideBrackets = /[)\]]/.test(tail.replace(BRACKETED, ''));
+    const meaningful = findTags(tail).size > 0 || findNumbers(`(${tail})`).size > 0;
+    if (!normalizeText(head) || insideBrackets || meaningful) break;
+    removed.push(tail);
+    kept = head;
+  }
+  // If nothing is left, the core falls back to the raw title, so nothing was really dropped.
+  if (!normalizeText(kept)) return { kept, dropped: '' };
+  return { kept, dropped: removed.map(normalizeText).filter(Boolean).sort().join(' ') };
+}
+
 export function parseTitle(rawTitle: string, artists: string[], provider: ProviderId): ParsedTitle {
   const cleaned = provider === 'youtube-music' ? cleanYouTubeTitle(rawTitle, artists) : rawTitle;
   const { title, featured } = extractFeatured(cleaned);
   const tags = findTags(title);
-  const neutral = title.replace(BRACKETED_NEUTRAL, ' ').replace(DASHED_NEUTRAL, '');
-  const stripped = neutral.replace(BRACKETED, (segment) =>
-    findTags(segment).size > 0 ? segment : ' ',
-  );
-  // A non-empty title never yields an empty core.
-  const core = normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
-  return { core, featured, tags, numbers: findNumbers(neutral) };
+  const neutral = stripNeutral(title);
+  // In a YouTube title that had no artist prefix to remove, the dash may be "Artist - Title".
+  const dashIsSubtitle =
+    provider !== 'youtube-music' || afterArtistPrefix(rawTitle, artists) !== undefined;
+  const { kept, dropped } = dropUntagged(neutral, dashIsSubtitle);
+  const core = toCore(kept, rawTitle);
+  return { core, featured, tags, numbers: findNumbers(neutral), dropped };
+}
+
+/** Like `parseTitle`, but the core drops only neutral suffixes and keeps all other bracketed text. */
+export function parseStrictTitle(
+  rawTitle: string,
+  artists: string[],
+  provider: ProviderId,
+): Pick<ParsedTitle, 'core' | 'featured'> {
+  const cleaned = provider === 'youtube-music' ? cleanYouTubeTitle(rawTitle, artists) : rawTitle;
+  const { title, featured } = extractFeatured(cleaned);
+  return { core: toCore(stripNeutral(title), rawTitle), featured };
 }
 
 const ARTIST_SEPARATOR = /,| & | and | x | feat\. | ft\. /i;

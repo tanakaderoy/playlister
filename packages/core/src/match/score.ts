@@ -10,6 +10,7 @@ const SONG_BONUS = 0.03;
 const TOKEN_SET_MIN_WORDS = 2;
 const TOKEN_SET_MIN_RATIO = 0.6;
 const MIN_ARTIST_SCORE = 0.5;
+const MIN_TITLE_SCORE = 0.6;
 /** How far below a threshold a capped score lands. */
 const CAP_MARGIN = 0.001;
 
@@ -89,8 +90,8 @@ export function scoreCandidate(source: Track, candidate: Track): ScoreBreakdown 
   const total = 0.5 * title + 0.3 * artist + 0.2 * duration + penalty + kindBonus;
   const cap = Math.min(
     1,
-    artist < MIN_ARTIST_SCORE ? THRESHOLDS.medium - CAP_MARGIN : 1,
-    differentRemix(s, c) ? THRESHOLDS.high - CAP_MARGIN : 1,
+    title < MIN_TITLE_SCORE || artist < MIN_ARTIST_SCORE ? THRESHOLDS.medium - CAP_MARGIN : 1,
+    s.dropped !== c.dropped || differentRemix(s, c) ? THRESHOLDS.high - CAP_MARGIN : 1,
   );
   const score = Math.min(cap, Math.max(0, total));
   return { score, method: 'fuzzy', title, artist, duration, penalty };
