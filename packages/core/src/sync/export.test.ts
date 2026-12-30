@@ -92,6 +92,11 @@ describe('toNotFoundCsv', () => {
     );
   });
 
+  it('keeps spreadsheets from running a title as a formula', () => {
+    const csv = toNotFoundCsv([{ title: '=1+1', artist: '@x', reason: 'not_found' }]);
+    expect(csv.split('\n')[1]).toBe("'=1+1,'@x,,,,,not_found");
+  });
+
   it('is only the header when there are no rows', () => {
     expect(toNotFoundCsv([])).toBe('title,artist,album,durationMs,isrc,sourceUrl,reason\n');
   });

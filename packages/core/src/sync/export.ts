@@ -45,7 +45,9 @@ const CSV_COLUMNS = [
 ] as const;
 
 function csvField(value: string | number | undefined): string {
-  const text = String(value ?? '');
+  const raw = String(value ?? '');
+  // Spreadsheets run cells starting with these characters as formulas; an apostrophe makes them text.
+  const text = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
