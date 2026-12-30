@@ -1,7 +1,6 @@
 import {
   type NotFoundRow,
   notFoundRows,
-  type ProviderId,
   type SyncJob,
   slugify,
   summarizeJob,
@@ -33,6 +32,7 @@ import { useState } from 'react';
 import { Linking, Platform, Share, StyleSheet, View } from 'react-native';
 import { serviceName } from '../../../components/job/phaseLabels';
 import { copyText, downloadCsv } from '../../../lib/exportFile';
+import { playlistUrl } from '../../../lib/services';
 import { useJob } from '../../../sync/useJob';
 
 const PREVIEW_COUNT = 5;
@@ -40,14 +40,6 @@ const HERO_CIRCLE = 80;
 const HERO_ICON = 40;
 
 const count = (n: number, noun: string) => `${formatCount(n)} ${noun}${n === 1 ? '' : 's'}`;
-
-/** Apple Music is read-only, so it is never a target. */
-function playlistUrl(provider: ProviderId, playlistId: string): string {
-  const id = encodeURIComponent(playlistId);
-  return provider === 'youtube-music'
-    ? `https://music.youtube.com/playlist?list=${id}`
-    : `https://open.spotify.com/playlist/${id}`;
-}
 
 export default function ResultSummaryScreen() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
@@ -178,7 +170,14 @@ function Summary({ job, onBack }: { job: SyncJob; onBack: () => void }) {
       iconRight="external-link"
       fullWidth={!wide}
       onPress={choose(
-        () => Linking.openURL(playlistUrl(job.target.provider, playlistId)),
+        () =>
+          Linking.openURL(
+            playlistUrl(
+              // Apple Music is read-only, so it is never a target.
+              job.target.provider === 'youtube-music' ? 'youtube-music' : 'spotify',
+              playlistId,
+            ),
+          ),
         `Couldn't open ${target}.`,
       )}
     />

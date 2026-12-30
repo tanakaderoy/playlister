@@ -10,6 +10,7 @@ export type { MatchStatus };
 export interface MatchStatusChipProps {
   status: MatchStatus;
   confidence?: number /* 0–1 */;
+  label?: string; // replaces the status's own text
   testID?: string;
 }
 
@@ -29,10 +30,10 @@ const APPEARANCE: Record<MatchStatus, Appearance> = {
   pending: { icon: 'clock', fill: 'surfaceSunken', color: 'textMuted' },
 };
 
-export function MatchStatusChip({ status, confidence, testID }: MatchStatusChipProps) {
+export function MatchStatusChip({ status, confidence, label: text, testID }: MatchStatusChipProps) {
   const { colors } = useTheme();
   const { icon, fill, color } = APPEARANCE[status];
-  const label = chipLabel(status, confidence);
+  const label = text ?? chipLabel(status, confidence);
 
   return (
     <View

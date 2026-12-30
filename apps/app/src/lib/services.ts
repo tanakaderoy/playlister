@@ -15,3 +15,11 @@ export const SERVICE_AVAILABLE: Record<ProviderId, boolean> = {
 };
 
 export const ALL_PROVIDERS: ProviderId[] = ['spotify', 'youtube-music', 'apple-music'];
+
+/** A playlist's page on the service. An Apple playlist only has the link that was shared. */
+export function playlistUrl(provider: 'spotify' | 'youtube-music', playlistId: string): string {
+  const id = encodeURIComponent(playlistId);
+  return provider === 'youtube-music'
+    ? `https://music.youtube.com/playlist?list=${id}`
+    : `https://open.spotify.com/playlist/${id}`;
+}

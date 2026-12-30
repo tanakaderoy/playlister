@@ -8,17 +8,11 @@ import {
   SectionHeading,
   space,
   Text,
-  useToast,
 } from '@playlister/ui';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { toServiceId } from '../../lib/services';
-import { LinkedPlaylistGoneError, syncAgain } from '../../sync/syncAgain';
-import { whyCannotRun } from '../../transfer/runningTransfer';
-
-/** Outside React, so that two quick presses cannot start two transfers. */
-let starting = false;
+import { useSyncAgain } from '../../sync/useSyncAgain';
 
 function meta({ source, target, lastSyncedAt }: PlaylistLink): string {
   const from = SERVICE_META[toServiceId(source.provider)].name;
@@ -32,33 +26,7 @@ function meta({ source, target, lastSyncedAt }: PlaylistLink): string {
 
 export function LinkedList({ links }: { links: PlaylistLink[] }) {
   const router = useRouter();
-  const toast = useToast();
-  const [busyId, setBusyId] = useState<string>();
-
-  async function again(link: PlaylistLink) {
-    if (starting) return;
-    starting = true;
-    setBusyId(link.id);
-    try {
-      const blocked = await whyCannotRun(link.target.provider);
-      if (blocked) {
-        toast.show({ message: blocked, tone: 'danger' });
-        return;
-      }
-      const id = await syncAgain(link);
-      router.push(`/job/${id}`);
-    } catch (error) {
-      console.warn('Could not sync again.', error);
-      const message =
-        error instanceof LinkedPlaylistGoneError
-          ? error.message
-          : 'Something went wrong. Try again.';
-      toast.show({ message, tone: 'danger' });
-    } finally {
-      starting = false;
-      setBusyId(undefined);
-    }
-  }
+  const { busyId, syncAgain } = useSyncAgain();
 
   return (
     <View>
@@ -87,7 +55,7 @@ export function LinkedList({ links }: { links: PlaylistLink[] }) {
                 icon="refresh-cw"
                 accessibilityLabel="Sync again"
                 disabled={busyId !== undefined}
-                onPress={() => again(link)}
+                onPress={() => syncAgain(link)}
               />
             </View>
           ))}
