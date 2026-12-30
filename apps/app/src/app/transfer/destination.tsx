@@ -329,7 +329,7 @@ function PlaylistPicker({
             key={playlist.id}
             role="radio"
             name={playlist.name}
-            trackCount={listedCount({ ...playlist, trackCount: playlist.trackCount ?? 0 })}
+            trackCount={listedCount(playlist)}
             service={toServiceId(target)}
             artworkUrl={playlist.imageUrl}
             selected={playlist.id === selected}

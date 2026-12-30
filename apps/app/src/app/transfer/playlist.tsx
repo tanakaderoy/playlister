@@ -108,7 +108,7 @@ function SpotifyPlaylistStep() {
             <PlaylistRow
               role="radio"
               name={item.name}
-              trackCount={listedCount({ ...item, trackCount: item.trackCount ?? 0 })}
+              trackCount={listedCount(item)}
               service="spotify"
               artworkUrl={item.imageUrl}
               selected={item.id === selected}
