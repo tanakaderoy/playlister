@@ -1,4 +1,4 @@
-import { ProviderError } from '@playlister/core';
+import { getJobProgress, type Playlist, ProviderError, type SyncJob } from '@playlister/core';
 import {
   Button,
   Card,
@@ -28,9 +28,12 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { disconnectSpotify, useSpotifySignIn } from '../../auth/spotify';
 import { useConnections } from '../../state/connections';
+import { useJobs } from '../../state/jobs';
 import { useSettings } from '../../state/settings';
 import { dataStore, secureStore } from '../../storage';
+import { createAndStartJob } from '../../sync/createAndStartJob';
 import { getSpotify } from '../../sync/providers';
+import { runner } from '../../sync/runner';
 
 const VARIANTS = Object.keys(typography) as TypographyVariant[];
 const noop = () => {};
@@ -182,6 +185,73 @@ function SpotifySection() {
       />
       <Button label="List 5 playlists" onPress={listPlaylists} />
       <Text>{result}</Text>
+    </View>
+  );
+}
+
+function JobRow({ job }: { job: SyncJob }) {
+  const running = useJobs((state) => state.running[job.id] ?? false);
+  const [result, setResult] = useState('');
+  const { currentPhase, phases } = getJobProgress(job);
+  const { done, total } = phases[currentPhase];
+
+  const run = (action: Promise<void>) => {
+    setResult('');
+    action.catch((error: unknown) => setResult(String(error)));
+  };
+
+  return (
+    <Card>
+      <Text>{`${job.source.name} → ${job.target.name}`}</Text>
+      <Text>{`${job.phase}${running ? ' (running)' : ''} · ${currentPhase} ${done}/${total ?? '?'}`}</Text>
+      <Text>{`added ${job.stats.added}, removed ${job.stats.removed}`}</Text>
+      {job.error ? <Text>{`${job.error.code}: ${job.error.message}`}</Text> : null}
+      <Button label="Pause" onPress={() => runner.pause(job.id)} />
+      <Button label="Resume" onPress={() => run(runner.resume(job.id))} />
+      <Button label="Cancel job" onPress={() => run(runner.cancel(job.id))} />
+      <Text>{result}</Text>
+    </Card>
+  );
+}
+
+/** Manual check of the job runner: copies a Spotify playlist into a new one. */
+function JobsSection() {
+  const jobs = useJobs((state) => state.jobs);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [result, setResult] = useState('');
+  const report = (error: unknown) => setResult(String(error));
+
+  const load = () => {
+    setResult('');
+    getSpotify()
+      .listPlaylists(null)
+      .then((page) => setPlaylists(page.items), report);
+  };
+
+  const copy = ({ id, name }: Playlist) => {
+    setResult('');
+    createAndStartJob({
+      source: { provider: 'spotify', playlistId: id, name },
+      target: { provider: 'spotify', name: `${name} (copy)`, create: true, resolvedBy: 'user' },
+      options: { reviewBeforeApply: false, aggressiveDedupe: false, removeDuplicates: false },
+    }).catch(report);
+  };
+
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        JOBS
+      </Text>
+      <Button label="Choose a playlist to copy" onPress={load} />
+      {playlists.map((playlist) => (
+        <Button key={playlist.id} label={`Copy ${playlist.name}`} onPress={() => copy(playlist)} />
+      ))}
+      <Text>{result}</Text>
+      {Object.values(jobs)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map((job) => (
+          <JobRow key={job.id} job={job} />
+        ))}
     </View>
   );
 }
@@ -347,6 +417,8 @@ function Gallery({ onToggle, onThemeSaved }: { onToggle: () => void; onThemeSave
       <StorageSection onThemeSaved={onThemeSaved} />
 
       <SpotifySection />
+
+      <JobsSection />
     </ScrollView>
   );
 }
