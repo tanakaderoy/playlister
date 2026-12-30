@@ -65,7 +65,7 @@ export function isSourcePlaylist(
   return source.provider === targetProvider && source.playlistId === playlistId;
 }
 
-/** The linked target playlist (if it still exists) and the owned playlists with the source's name. */
+/** The first linked target playlist that still exists and the owned playlists with the source's name. */
 export async function findExistingTarget(args: {
   links: PlaylistLink[];
   source: { provider: ProviderId; playlistId: string; name: string };
@@ -75,7 +75,7 @@ export async function findExistingTarget(args: {
   const { links, source, target, signal } = args;
   const eligible = (id: string) => !isSourcePlaylist(source, target.id, id);
 
-  const link = links.find(
+  const candidates = links.filter(
     (l) =>
       l.source.provider === source.provider &&
       l.source.playlistId === source.playlistId &&
@@ -83,10 +83,11 @@ export async function findExistingTarget(args: {
       eligible(l.target.playlistId),
   );
   let linked: { link: PlaylistLink; playlist: Playlist } | undefined;
-  if (link) {
+  for (const link of candidates) {
     try {
       const ref = { provider: target.id, id: link.target.playlistId };
       linked = { link, playlist: await target.getPlaylist(ref, signal) };
+      break;
     } catch (e) {
       if (!(e instanceof ProviderError && e.code === 'not_found')) throw e;
     }

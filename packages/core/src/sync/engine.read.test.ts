@@ -158,6 +158,32 @@ describe('800-track run', () => {
     expect(job.error?.message).toBe('not implemented: removing');
   });
 
+  it('searches a cached uncertain match again unless it is already in the target', async () => {
+    const setupRun = async (inTarget: boolean) => {
+      const cfg = setup({
+        source: sources(1),
+        catalog: catalog(1),
+        targetOpts: {
+          playlists: [
+            { playlist: playlist('spotify', 'tgt'), entries: inTarget ? catalog(1) : [] },
+          ],
+        },
+      });
+      const entry = { t: 's0', s: 0.75, m: 'fuzzy' as const, at: NOW };
+      await cfg.deps.matchCache.save('apple-music', 'spotify', { a0: entry });
+      const job = await run(newJob(), cfg.deps);
+      return { job, searches: searchedKeys(cfg.target) };
+    };
+
+    const missing = await setupRun(false);
+    expect(missing.searches).toEqual(['a0']);
+    expect(missing.job.matches.a0?.target?.title).toBe('Song number 0');
+
+    const present = await setupRun(true);
+    expect(present.searches).toEqual([]);
+    expect(present.job.plan?.alreadyPresent).toBe(1);
+  });
+
   it('does not search cached tracks again', async () => {
     const { deps, target } = bigRun();
     const first = await run(newJob(), deps);
@@ -401,6 +427,20 @@ describe('target resolution', () => {
     expect(job.phase).toBe('reading_source');
   });
 
+  it('tries the next link when the first playlist is gone', async () => {
+    const { deps } = setup({
+      source: [],
+      targetOpts: { playlists: [owned('big', 3), owned('live', 1)] },
+    });
+    // A dead link on either side, whatever order they are stored in.
+    await link(deps, 'deleted');
+    await link(deps, 'live');
+    await link(deps, 'deleted2');
+    const job = await resolve(deps);
+
+    expect(job.target).toMatchObject({ playlistId: 'live', resolvedBy: 'link' });
+  });
+
   it('falls back to the name when the linked playlist is gone', async () => {
     const { deps } = setup({ source: [], targetOpts: { playlists: [owned('other', 1)] } });
     await link(deps, 'deleted');
@@ -438,7 +478,7 @@ describe('target resolution', () => {
     expect(byName.map((p) => p.id)).toEqual(['one', 'unknown']);
   });
 
-  it('skips the lookup for a new playlist chosen by the user', async () => {
+  it('only notes same-name playlists when the user chose a new one', async () => {
     const { deps, target } = setup({ source: [], targetOpts: { playlists: [owned('tgt', 1)] } });
     const job = await resolve(deps, newJob({ resolvedBy: 'user' }));
 
@@ -447,8 +487,9 @@ describe('target resolution', () => {
       name: 'Mix',
       create: true,
       resolvedBy: 'user',
+      sameNameIds: ['tgt'],
     });
-    expect(callsTo(target, 'findPlaylistsByName')).toHaveLength(0);
+    expect(callsTo(target, 'findPlaylistsByName')).toHaveLength(1);
   });
 
   it('keeps the playlist chosen by the user, or looks it up again if it is gone', async () => {

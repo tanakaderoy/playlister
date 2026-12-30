@@ -81,7 +81,11 @@ async function resolveTarget(ctx: StepContext): Promise<void> {
       job.target.playlistId = undefined;
     }
   } else if (create && resolvedBy === 'user') {
-    resolved = true; // D17
+    // D17: no lookup, but note what the create guard must leave alone.
+    job.stats.requests += 1;
+    const sameName = await ctx.target.findPlaylistsByName(job.target.name, ctx.signal);
+    job.target.sameNameIds = sameName.map((p) => p.id);
+    resolved = true;
   }
   if (!resolved) await lookUpTarget(ctx);
 
@@ -142,6 +146,7 @@ async function matchBatch({ job, deps, target, signal }: StepContext): Promise<v
   const to = job.target.provider;
   const cache = await deps.matchCache.load(from, to);
   const tracks = new Map(job.sourceTracks.map((t) => [t.id, t]));
+  const present = new Set(job.targetEntries.map((e) => e.track.id));
   const matches = { ...job.matches };
   // At least one, so that a target that cannot search fails instead of looping.
   const batchSize = Math.max(1, target.capabilities.maxSearchBatch);
@@ -154,7 +159,10 @@ async function matchBatch({ job, deps, target, signal }: StepContext): Promise<v
     const track = tracks.get(id);
     if (!track || matches[id]) continue;
     const hit = matchFromCache(track, cache[id], to);
-    if (hit) matches[id] = hit;
+    // A cached match has no title to show. An uncertain one may need review, unless it was added
+    // before, so it is searched again.
+    const reviewable = hit?.confidence === 'medium' && !present.has(hit.target?.id ?? '');
+    if (hit && !reviewable) matches[id] = hit;
     else misses.push(track);
   }
 
