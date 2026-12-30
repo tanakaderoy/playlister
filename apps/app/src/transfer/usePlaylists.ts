@@ -86,13 +86,23 @@ const hasCode = (cause: unknown, code: SyncErrorCode) =>
   cause instanceof ProviderError && cause.code === code;
 
 /** A 401 gets one token refresh, as in the sync engine. A refused refresh is `auth_invalid`. */
-async function fetchPage(source: MusicProvider, cursor: string | null, signal: AbortSignal) {
+async function withRefresh<T>(source: MusicProvider, call: () => Promise<T>): Promise<T> {
   try {
-    return await source.listPlaylists(cursor, signal);
+    return await call();
   } catch (cause) {
     if (source.id !== 'spotify' || !hasCode(cause, 'auth_expired')) throw cause;
     spotifyToken.invalidate();
-    return source.listPlaylists(cursor, signal);
+    return call();
+  }
+}
+
+/** A provider call outside the playlist list: refreshes once, and marks a refused sign-in. */
+export async function signedInCall<T>(source: MusicProvider, call: () => Promise<T>): Promise<T> {
+  try {
+    return await withRefresh(source, call);
+  } catch (cause) {
+    if (hasCode(cause, 'auth_invalid') || hasCode(cause, 'auth_expired')) markExpired(source.id);
+    throw cause;
   }
 }
 
@@ -107,7 +117,9 @@ async function load(id: ProviderId, source: MusicProvider) {
     const playlists: Playlist[] = [];
     let cursor: string | null = null;
     do {
-      const page: Page<Playlist> = await fetchPage(source, cursor, entry.abort.signal);
+      const page: Page<Playlist> = await withRefresh(source, () =>
+        source.listPlaylists(cursor, entry.abort.signal),
+      );
       if (stale()) return;
       playlists.push(...page.items);
       cursor = page.next;

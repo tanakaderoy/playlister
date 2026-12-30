@@ -125,13 +125,15 @@ export interface CardProps {
   padding?: SpaceToken;             // default 'lg'
   onPress?: () => void;             // makes the whole card pressable
   accessibilityLabel?: string;      // required when onPress set
+  role?: 'radio' | 'button';        // default 'button'; needs onPress
+  selected?: boolean;               // radio state; the caller draws it
   tone?: 'default' | 'primarySoft' | 'warningSoft' | 'dangerSoft' | 'successSoft';
   testID?: string;
 }
 ```
 
 - **Style:** `surface` fill (or the tone color), radius `radii.lg`, `shadow(1)` in light. In dark, a 1 px `border` replaces the shadow.
-- **Pressable:** when `onPress` is set, use the pressed overlay, add the hover overlay and `cursor: pointer` on web, and set `accessibilityRole="button"`.
+- **Pressable:** when `onPress` is set, use the pressed overlay, add the hover overlay and `cursor: pointer` on web, and set `accessibilityRole` to `role` (default `"button"`).
 - **Spacing between stacked cards:** `space.md`.
 
 ## ListRow

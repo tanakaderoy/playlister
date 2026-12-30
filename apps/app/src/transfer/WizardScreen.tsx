@@ -1,6 +1,6 @@
 import { ConfirmDialog, ProgressBar, Screen, space, Text } from '@playlister/ui';
-import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { type Href, useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SERVICE_AVAILABLE } from '../lib/services';
 import { type TransferDraft, useTransferDraft } from './draft';
@@ -23,9 +23,18 @@ export interface WizardScreenProps {
   children: ReactNode;
   bottomBar?: ReactNode;
   scroll?: boolean;
+  /** Once set, the wizard closes for good and this screen takes its place. */
+  openAfterClose?: Href;
 }
 
-export function WizardScreen({ step, title, children, bottomBar, scroll }: WizardScreenProps) {
+export function WizardScreen({
+  step,
+  title,
+  children,
+  bottomBar,
+  scroll,
+  openAfterClose,
+}: WizardScreenProps) {
   const router = useRouter();
   const navigation = useNavigation();
   const { draft, reset } = useTransferDraft();
@@ -43,22 +52,34 @@ export function WizardScreen({ step, title, children, bottomBar, scroll }: Wizar
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  const close = () => {
-    closing.current = true;
-    setConfirming(false);
-    // `router.dismissAll()` would only return to step 1 of the wizard's own stack, so pop the
-    // stack that holds the wizard.
-    const parent = navigation.getParent();
-    const stack = parent?.getState();
-    const first = stack?.routes[0];
-    if (parent && first && first.name !== 'transfer') {
-      // Without a target the wizard's own stack, being focused, would handle this.
-      parent.dispatch({ type: 'POP_TO_TOP', target: stack.key });
-    } else {
-      router.replace('/');
-    }
-    reset();
-  };
+  const close = useCallback(
+    (next?: Href) => {
+      closing.current = true;
+      setConfirming(false);
+      // `router.dismissAll()` would only return to step 1 of the wizard's own stack, so pop the
+      // stack that holds the wizard.
+      const parent = navigation.getParent();
+      const stack = parent?.getState();
+      const first = stack?.routes[0];
+      if (parent && first && first.name !== 'transfer') {
+        // Without a target the wizard's own stack, being focused, would handle this.
+        parent.dispatch({ type: 'POP_TO_TOP', target: stack.key });
+        if (next) router.push(next);
+      } else {
+        // The wizard is at the bottom of the stack, so it is replaced instead of popped.
+        if (next && parent && stack && stack.routes.length > 1) {
+          parent.dispatch({ type: 'POP_TO_TOP', target: stack.key });
+        }
+        router.replace(next ?? '/');
+      }
+      reset();
+    },
+    [navigation, router, reset],
+  );
+
+  useEffect(() => {
+    if (openAfterClose && !closing.current) close(openAfterClose);
+  }, [openAfterClose, close]);
 
   return (
     <Screen
@@ -94,7 +115,7 @@ export function WizardScreen({ step, title, children, bottomBar, scroll }: Wizar
         confirmLabel="Cancel transfer"
         cancelLabel="Keep going"
         destructive
-        onConfirm={close}
+        onConfirm={() => close()}
         onCancel={() => setConfirming(false)}
       />
     </Screen>
