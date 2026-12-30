@@ -59,7 +59,7 @@ Engineers must not re-decide these. Issues refer to them as D#.
 - **D14** There is no NetInfo dependency. Web uses `navigator.onLine` plus online/offline events. Native detects offline through job `network` errors (`pausedOffline`). The runner retries network-paused jobs every 15 s.
 - **D15** Packages missing from `docs/dependencies.md` are added with `expo install` versions: `@expo/vector-icons` (ui peer/dev + app) and `react-native-safe-area-context` as a ui peer. `expo-sharing` is **not** added (see C7).
 - **D16** "Create a new playlist" rejects a name equal to an existing same-name or linked target (or to the source, for same-service copies).
-- **D17** A target chosen by the user in the wizard (`resolvedBy: 'user'`) skips the engine's name lookup. The create guard still runs.
+- **D17** A target chosen by the user in the wizard (`resolvedBy: 'user'`) skips the engine's name lookup. The create guard still runs, but ignores playlists that already had the name when the job started (`target.sameNameIds`), so "create new" never merges into an existing playlist.
 - **D18** Core `getJobProgress()` literals equal the UI's `SyncPhase` / `SyncRunState`, so the app passes them straight through. The UI also exports `UiSyncPhase` to avoid the name clash with core's `SyncPhase`.
 - **D20** Production web deploys only on `v*` tags or manual dispatch (confirmed by the user).
 - **D21** `SERVICE_AVAILABLE['youtube-music'] = false` until #56. YouTube Music renders as "Coming soon" (new `ServiceConnectCard.comingSoon` prop, disabled wizard rows).
