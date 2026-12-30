@@ -65,9 +65,9 @@ Example: Spotify playlist "Road Trip" (800 tracks) → YouTube Music, InnerTube 
 4. **Read source**: page through source entries (Spotify 100/page) → `Track[]`; persist cursor after every page.
 5. **Read target** (if it exists): page through target entries (`/api/yt/playlist-items`, ~100/page incl. `setVideoId`) → `PlaylistEntry[]`.
 6. **Match**: for each unique source track (source deduped first), look up the local **match cache**; otherwise batch-search the target (`/api/yt/search`, 10 queries/call, ≤ 8 s). Score candidates (ISRC → fuzzy). Persist after each batch.
-7. **Plan**: `buildSyncPlan()` → `toRemove` (duplicate occurrences already in target), `toAdd` (matched target ids not already present, in source order), `unmatched`.
+7. **Plan**: `buildSyncPlan()` → `toRemove` (duplicate occurrences already in target, only when the user turned on "Remove duplicates in target"), `toAdd` (matched target ids not already present, in source order), `unmatched`.
 8. **Review** (optional, UI): user can fix low-confidence/unmatched tracks; overrides go into the match cache.
-9. **Apply**: remove duplicates first (`/api/yt/playlist-remove`, ≤ 100 per call), then add (`/api/yt/playlist-add` or `/api/yt/playlist-create` for the first batch, ≤ 100 per call). Persist `addCursor` after each call.
+9. **Apply**: remove duplicates first, if enabled (`/api/yt/playlist-remove`, ≤ 100 per call), then add (`/api/yt/playlist-add` or `/api/yt/playlist-create` for the first batch, ≤ 100 per call). Persist `addCursor` after each call.
 10. **Verify**: re-read target count; mark `completed`; write a history entry.
 
 An 800-track copy ≈ 8 source pages + 80 search calls + 8 add calls ≈ 100 requests ≈ 2–4 minutes at the throttles in `core-domain.md §8`. The engine is resumable at every step (`core-domain.md §7`).

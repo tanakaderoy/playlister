@@ -308,9 +308,10 @@ export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boo
 ```
 
 - **Source**: drop non-`playable` tracks (reported as unmatched with reason `unplayable`), then keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums).
-- **Target hard duplicates** (always): group entries by `track.id`; keep the lowest `position`; every other occurrence → `RemoveTarget`.
+- **Target hard duplicates** (only when `options.removeDuplicates` is on; default **off**): group entries by `track.id`; keep the lowest `position`; every other occurrence → `RemoveTarget`.
 - **Target soft duplicates** (setting `aggressiveDedupe`, default **off**): additionally group by `isrc` (Spotify) or `softKey`; keep lowest position.
 - **Spotify removal caveat**: `DELETE /playlists/{id}/items` removes **all** occurrences of a URI. Therefore for each duplicated Spotify track: remove the URI once, then re-insert one copy with `POST /items { uris:[uri], position: <first position> }`. The plan represents this as one `RemoveTarget` plus one `reinsert` entry (see `SyncPlan.reinserts`). Process duplicate groups in ascending first-position order and recompute positions after each removal.
+- **Interrupted reinserts must never lose a track**: outstanding reinserts are persisted in `SyncJob.pendingReinserts` before the first DELETE and restored on resume, retry or cancel (§7.2 "Reinsert safety").
 - **YouTube removal**: by `entryId` (setVideoId / playlistItem id) — removes exactly the extra occurrences.
 
 ## 6. Sync plan (`sync/plan.ts`)
@@ -346,6 +347,9 @@ export function buildSyncPlan(input: {
   targetEntries: PlaylistEntry[];        // [] if target will be created
   targetProvider: ProviderId;
   aggressiveDedupe: boolean;
+  removeDuplicates: boolean;             // default off; false => no removals
+  /** Reinserts left over from an interrupted run; missing ones are restored. */
+  pendingReinserts?: SyncPlan['reinserts'];
 }): SyncPlan;
 ```
 
@@ -384,7 +388,7 @@ export interface SyncJob {
   source: { provider: ProviderId; playlistId: string; name: string };
   target: SyncTarget;
   ytBackend?: 'innertube' | 'data-api';
-  options: { reviewBeforeApply: boolean; aggressiveDedupe: boolean };
+  options: { reviewBeforeApply: boolean; aggressiveDedupe: boolean; removeDuplicates: boolean };
 
   sourceCursor: string | null;           // Page.next
   sourceTracks: Track[];
@@ -397,6 +401,10 @@ export interface SyncJob {
 
   removeCursor: number;                  // index into plan.toRemove
   reinsertCursor: number;
+  /** Reinserts not yet confirmed. Persisted before the first DELETE. */
+  pendingReinserts?: SyncPlan['reinserts'];
+  /** Cancelled mid-removal: restore missing tracks, then become 'cancelled'. */
+  cancelRequested?: boolean;
   addCursor: number;                     // index into plan.toAdd
 
   resumeAt?: number;                     // for waiting_quota
@@ -458,6 +466,12 @@ Phase details (each `step()` = one bounded network batch, then persist):
 Idempotency guards:
 - Before `createPlaylist`, call `findPlaylistsByName` again; if one now exists, use it (protects against crash after create but before persist).
 - On resume into `adding`/`removing` after an app restart (not after a plain pause), re-run `reading_target` first and rebuild the plan from the stored matches.
+
+Reinsert safety (Spotify): removing one duplicate deletes every occurrence of a track, so an interruption before the reinsert could lose it.
+- When a plan is stored, set `pendingReinserts = plan.reinserts`. `runJob` persists this before any DELETE. Drop each entry only after its reinsert succeeds.
+- `restartFromTargetRead` keeps `pendingReinserts`. The rebuilt plan reinserts every pending track that is missing from the freshly read target, whether or not it is in the source playlist and whatever `removeDuplicates` is.
+- Resuming a `failed` job in `removing` always re-reads the target first.
+- Cancelling during `removing` sets `cancelRequested`, re-reads the target, restores missing tracks without any other write, then becomes `cancelled`.
 
 ### 7.3 Runner
 
