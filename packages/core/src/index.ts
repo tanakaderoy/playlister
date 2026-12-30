@@ -1,5 +1,6 @@
 export * from './api/client';
 export * from './api/types';
+export * from './auth/tokens';
 export * from './dedupe';
 export * from './errors';
 export * from './match/matcher';
@@ -12,6 +13,7 @@ export * from './providers/apple-music/map';
 export * from './providers/apple-music/url';
 export * from './providers/fake';
 export * from './providers/spotify';
+export * from './providers/spotify/auth';
 export * from './providers/spotify/map';
 export type * from './providers/types';
 export type * from './storage';
