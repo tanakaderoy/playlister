@@ -684,6 +684,108 @@ describe('deleted target', () => {
   });
 });
 
+describe('deleted playlist that the user chose', () => {
+  const chosen = { playlistId: 'tgt', create: false, resolvedBy: 'user' } as const;
+  /** `tgt`, chosen, beside a same-name playlist that the source is also linked to. */
+  async function chosenSetup(entries: Track[] = []) {
+    const s = setup({
+      source: sources(7),
+      catalog: catalog(7),
+      targetOpts: {
+        capabilities: { maxAddBatch: 2 },
+        removeSemantics: 'all-occurrences',
+        playlists: [
+          { playlist: playlist('spotify', 'tgt'), entries },
+          { playlist: playlist('spotify', 'other'), entries: [] },
+        ],
+      },
+    });
+    await createLinksRepo(s.deps.store).upsert({
+      source: { provider: 'apple-music', playlistId: 'src' },
+      target: { provider: 'spotify', playlistId: 'other' },
+      name: 'Mix',
+    });
+    return s;
+  }
+  const expectUntouched = (target: FakeProvider) => {
+    expect(callsTo(target, 'createPlaylist')).toHaveLength(0);
+    expect(callsTo(target, 'findPlaylistsByName')).toHaveLength(0);
+    expect(idsOf(target, 'other')).toEqual([]);
+    for (const method of ['addTracks', 'removeEntries']) {
+      for (const { args } of callsTo(target, method)) expect(args[0]).toBe('tgt');
+    }
+  };
+  const lone = extra('spotify', 0);
+
+  it.each(['resolving_target', 'reading_target', 'removing', 'adding', 'verifying'] as const)(
+    'fails in %s, and so does a retry',
+    async (phase) => {
+      const { deps, target } = await chosenSetup([lone, lone]);
+      const job = newJob(chosen, { removeDuplicates: true });
+      const { after } = await stepUntil(job, deps, (j) => j.phase === phase);
+      destroy(target, 'tgt');
+
+      const failed = await run(after, deps);
+      expect(failed).toMatchObject({
+        phase: 'failed',
+        resumePhase: phase,
+        error: { code: 'not_found' },
+        target: chosen,
+      });
+
+      const again = await run(resume(failed), deps);
+      expect(again).toMatchObject({
+        phase: 'failed',
+        error: { code: 'not_found' },
+        target: chosen,
+      });
+      expectUntouched(target);
+    },
+  );
+
+  it('fails when it disappears during an add', async () => {
+    const { deps, target } = await chosenSetup();
+    const add = target.addTracks.bind(target);
+    vi.spyOn(target, 'addTracks')
+      .mockImplementationOnce(add)
+      .mockImplementationOnce(async (id) => {
+        destroy(target, id);
+        throw providerError('not_found');
+      });
+    const failed = await run(newJob(chosen), deps);
+
+    expect(failed).toMatchObject({ phase: 'failed', resumePhase: 'adding', target: chosen });
+    expect(failed.notFoundRestarted).toBeUndefined();
+    expectUntouched(target);
+  });
+
+  it('uses the same playlist when a retry finds it again', async () => {
+    const { deps, target } = await chosenSetup();
+    vi.spyOn(target, 'getPlaylist').mockRejectedValueOnce(providerError('not_found'));
+    const failed = await run(newJob(chosen), deps);
+    expect(failed).toMatchObject({ phase: 'failed', error: { code: 'not_found' } });
+
+    const done = await run(resume(failed), deps);
+    expect(done).toMatchObject({ phase: 'completed', target: chosen });
+    expect(idsOf(target, 'tgt')).toHaveLength(7);
+    expectUntouched(target);
+  });
+
+  it('finishes a cancel that was restoring tracks', async () => {
+    const { deps, target } = await chosenSetup([lone, lone]);
+    const job = newJob(chosen, { removeDuplicates: true });
+    const { after } = await stepUntil(job, deps, (j) => j.removeCursor > 0);
+    destroy(target, 'tgt');
+
+    const failed = await run(after, deps);
+    expect(failed).toMatchObject({ phase: 'failed', pendingReinserts: [{ trackId: 'x0' }] });
+
+    const cancelled = await run(await cancelJob(failed, deps), deps);
+    expect(cancelled.phase).toBe('cancelled');
+    expectUntouched(target);
+  });
+});
+
 describe('not_found while the playlist is still there', () => {
   it('keeps the pending reinsert, and a retry restores the track', async () => {
     const all = catalog(1);
@@ -1020,8 +1122,20 @@ const METHODS = [
   'searchBatch',
 ] as const;
 
-async function runScenario(seed: number, faults: Fault[], cancel: boolean, stale: boolean) {
-  const s = scenario(seed);
+interface Choice {
+  /** The provider call before which the chosen playlist is deleted. */
+  deleteAt?: number;
+}
+
+/** With `choice`, the user chose `tgt`, and another playlist has the same name. */
+async function runScenario(
+  seed: number,
+  faults: Fault[],
+  cancel: boolean,
+  stale: boolean,
+  choice?: Choice,
+) {
+  const s = choice ? { ...scenario(seed), kind: 'existing' as const } : scenario(seed);
   const lag = random(seed + 3000);
   const time = { now: () => NOW };
   const { source, target, store, deps, clock } = setup({
@@ -1033,18 +1147,28 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean, stale
       removeSemantics: 'all-occurrences',
       staleReads: stale ? { now: () => time.now(), lagMs: () => lag(5000) } : undefined,
       playlists:
-        s.kind === 'new' ? [] : [{ playlist: playlist('spotify', 'tgt'), entries: s.existing }],
+        s.kind === 'new'
+          ? []
+          : [
+              { playlist: playlist('spotify', 'tgt'), entries: s.existing },
+              ...(choice ? [{ playlist: playlist('spotify', 'other'), entries: [] }] : []),
+            ],
     },
   });
   time.now = () => clock.now;
   let controller = new AbortController();
   let dead = false;
+  let deleted = false;
   const counts = { call: 0, write: 0 };
 
   async function intercept<T>(of: Fault['of'], run: () => Promise<T>, method?: string): Promise<T> {
     // Time passes between calls.
     clock.now += 10;
     const n = counts[of]++;
+    if (of === 'call' && n === choice?.deleteAt) {
+      destroy(target, 'tgt');
+      deleted = true;
+    }
     const fault = faults.find((f) => f.of === of && f.at === n);
     if (dead) throw new Error('dead');
     if (!fault) return run();
@@ -1075,11 +1199,17 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean, stale
   const sleep = deps.sleep!;
   deps.sleep = (ms, signal) => intercept('call', () => sleep(ms, signal));
 
-  const initial = newJob(s.kind === 'new-beside' ? { resolvedBy: 'user' } : {}, {
-    removeDuplicates: s.removeDuplicates,
-  });
+  const initial = newJob(
+    choice
+      ? { playlistId: 'tgt', create: false, resolvedBy: 'user' }
+      : s.kind === 'new-beside'
+        ? { resolvedBy: 'user' }
+        : {},
+    { removeDuplicates: s.removeDuplicates },
+  );
   let job = initial;
   let cancelled = false;
+  let failures = 0;
   for (let turn = 0; job.phase !== 'completed' && job.phase !== 'cancelled'; turn++) {
     if (turn > 30) throw new Error(`stuck in ${job.phase}: ${job.error?.message}`);
     try {
@@ -1091,6 +1221,8 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean, stale
         } else job = resumeJob(job, clock.now, { afterRestart: true });
       }
       job = await run(job, deps, controller.signal);
+      // A deleted playlist never completes: stop after one retry.
+      if (deleted && job.phase === 'failed' && ++failures === 2) break;
     } catch (e) {
       // A killed app starts again from what it had stored.
       if (!dead) throw e;
@@ -1103,7 +1235,18 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean, stale
   faults = [];
   dead = false;
   clock.now += 60_000;
-  return { s, job, target, counts: total };
+  return { s, job, target, deleted, counts: total };
+}
+
+/** Only `tgt` is ever written to, whatever happens to it. */
+function checkChosen({ job, target, deleted }: Awaited<ReturnType<typeof runScenario>>) {
+  expect(callsTo(target, 'createPlaylist')).toHaveLength(0);
+  for (const method of ['addTracks', 'removeEntries']) {
+    for (const { args } of callsTo(target, method)) expect(args[0]).toBe('tgt');
+  }
+  expect(idsOf(target, 'other')).toEqual([]);
+  expect(job.target).toMatchObject({ playlistId: 'tgt', resolvedBy: 'user', create: false });
+  if (!deleted) expect(['completed', 'cancelled']).toContain(job.phase);
 }
 
 async function check({ s, job, target }: Awaited<ReturnType<typeof runScenario>>) {
@@ -1159,6 +1302,33 @@ async function attempt(seed: number, faults: Fault[], cancel: boolean, stale: bo
     throw new Error(`failed with ${detail}`, { cause: e });
   }
 }
+
+describe.each([false, true])('randomized, chosen playlist (stale reads: %s)', (stale) => {
+  it.each(range(60))('deleted at every point (seed %i)', async (seed) => {
+    const rand = random(seed + 4000);
+    const clean = await runScenario(seed, [], false, stale, {});
+    checkChosen(clean);
+    for (let deleteAt = 0; deleteAt < clean.counts.call; deleteAt++) {
+      // Alone, then with an interruption somewhere and perhaps a cancel.
+      const fault: Fault = {
+        of: 'call',
+        at: rand(clean.counts.call * 2),
+        when: (['before', 'after'] as const)[rand(2)]!,
+        how: (['error', 'abort', 'kill'] as const)[rand(3)]!,
+        code: CODES[rand(CODES.length)]!,
+      };
+      for (const faults of [[], [fault]]) {
+        const cancel = faults.length > 0 && rand(2) === 0;
+        try {
+          checkChosen(await runScenario(seed, faults, cancel, stale, { deleteAt }));
+        } catch (e) {
+          const detail = JSON.stringify({ seed, cancel, stale, faults, deleteAt });
+          throw new Error(`failed with ${detail}`, { cause: e });
+        }
+      }
+    }
+  });
+});
 
 describe.each([false, true])('randomized interruptions (stale reads: %s)', (stale) => {
   const SEEDS = range(60);
