@@ -71,7 +71,8 @@ export function ListRow({
             position: 'absolute',
             right: 0,
             bottom: 0,
-            left: (leading ? leadingWidth : 0) + space.md,
+            // Starts where the title does.
+            left: space.lg + (leading ? leadingWidth + space.md : 0),
             height: layout.borderWidth,
             backgroundColor: theme.colors.border,
           }}
