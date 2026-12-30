@@ -11,7 +11,11 @@ export default (): ExpoConfig => ({
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
   android: {
     package: 'com.tanakaderoy.playlister',
-    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#4C47D6' },
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/monochrome-icon.png',
+      backgroundColor: '#4C47D6',
+    },
   },
   plugins: ['expo-router', 'expo-secure-store', './plugins/withAndroidRelease.js'],
 });

@@ -17,7 +17,7 @@
     "export:web": {
       "dependsOn": ["^typecheck"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!android/**"],
-      "env": ["EXPO_PUBLIC_*", "NODE_ENV"],
+      "env": ["APP_VERSION", "EXPO_PUBLIC_*", "NODE_ENV"],
       "outputs": ["dist/**"]
     }
   }
