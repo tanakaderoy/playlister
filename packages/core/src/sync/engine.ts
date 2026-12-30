@@ -162,6 +162,17 @@ const unplayableMatch = (track: Track): MatchResult => ({
   reason: 'unplayable',
 });
 
+/** Within one service the source track is the target track, so there is nothing to search for. */
+const sameTrackMatch = (track: Track): MatchResult => ({
+  sourceTrackId: track.id,
+  source: track,
+  target: track,
+  score: 1,
+  method: 'isrc',
+  confidence: 'exact',
+  candidates: [],
+});
+
 async function readSource({ job, source, signal }: StepContext): Promise<void> {
   job.stats.requests += 1;
   const page = await source.getEntries(job.source.playlistId, job.sourceCursor, signal);
@@ -175,7 +186,12 @@ async function readSource({ job, source, signal }: StepContext): Promise<void> {
     ...job.matches,
     ...Object.fromEntries(unplayable.map((t) => [t.id, unplayableMatch(t)])),
   };
-  job.matchQueue = unique.map((t) => t.id);
+  if (job.source.provider === job.target.provider) {
+    for (const track of unique) job.matches[track.id] = sameTrackMatch(track);
+    job.matchQueue = [];
+  } else {
+    job.matchQueue = unique.map((t) => t.id);
+  }
   job.phase = job.target.playlistId ? 'reading_target' : 'matching';
 }
 
