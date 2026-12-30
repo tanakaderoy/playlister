@@ -80,7 +80,8 @@ export function useSpotifySignIn(): {
     const { spotify: previous, set } = useConnections.getState();
     // Giving up on a reconnect leaves the stored sign-in in place.
     const cancelled = () => {
-      set('spotify', previous.status === 'connected' ? previous : { status: 'disconnected' });
+      const signedIn = previous.status === 'connected' || previous.status === 'expired';
+      set('spotify', signedIn ? previous : { status: 'disconnected' });
       return 'cancelled' as const;
     };
     const failed = () => {
