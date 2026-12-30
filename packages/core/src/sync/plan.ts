@@ -56,12 +56,35 @@ function removeByUri(entries: PlaylistEntry[], extras: PlaylistEntry[]): Removal
   return { toRemove, reinserts, removedCount };
 }
 
+/**
+ * Soft duplicates are different ids, so removing one that a source track matches would make the
+ * next sync add it again. Its first occurrence is kept instead.
+ */
+function keepMatched(
+  entries: PlaylistEntry[],
+  extras: PlaylistEntry[],
+  matches: Record<string, MatchResult>,
+): PlaylistEntry[] {
+  const matched = new Set(Object.values(matches).map((m) => m.target?.id));
+  const extraEntries = new Set(extras);
+  const kept = new Set(entries.filter((e) => !extraEntries.has(e)).map((e) => e.track.id));
+  return extras.filter(({ track: { id } }) => {
+    if (!matched.has(id) || kept.has(id)) return true;
+    kept.add(id);
+    return false;
+  });
+}
+
 function planRemovals(input: BuildSyncPlanInput): Removals {
   const { targetEntries } = input;
   if (!input.removeDuplicates || targetEntries.length === 0) {
     return { toRemove: [], reinserts: [], removedCount: 0 };
   }
-  const extras = findTargetDuplicates(targetEntries, { soft: input.aggressiveDedupe });
+  const extras = keepMatched(
+    targetEntries,
+    findTargetDuplicates(targetEntries, { soft: input.aggressiveDedupe }),
+    input.matches,
+  );
   if (input.targetProvider === 'spotify') return removeByUri(targetEntries, extras);
   const toRemove = extras.map((e) => ({
     trackId: e.track.id,
@@ -110,15 +133,19 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
       );
       continue;
     }
-    if (match.confidence === 'medium' && match.method !== 'manual') flagged.push(match);
     const { id } = match.target;
+    // A cached match was already shown for review in an earlier sync; don't ask again once added.
+    const settled = match.method === 'manual' || (match.method === 'cache' && present.has(id));
+    if (match.confidence === 'medium' && !settled) flagged.push(match);
     if (present.has(id)) alreadyPresent += 1;
     else toAdd.add(id);
   }
   unmatched.push(...Object.values(matches).filter((m) => m.reason === 'unplayable'));
 
   const { toRemove, reinserts, removedCount } = planRemovals(input);
-  const remaining = targetEntries.length - removedCount;
+  // From the positions, because items the provider had to skip still take up a place.
+  const targetLength = targetEntries.reduce((max, e) => Math.max(max, e.position + 1), 0);
+  const remaining = targetLength - removedCount;
   for (const { trackId, position } of restores) {
     reinserts.push({ trackId, position: Math.min(position, remaining + reinserts.length) });
   }

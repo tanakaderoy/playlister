@@ -146,6 +146,13 @@ describe('buildSyncPlan additions', () => {
     expect(result.toAdd).toEqual(['X']);
   });
 
+  it('asks about a cached medium match only until its target was added', () => {
+    const sourceTracks = [tr('a')];
+    const matches = { a: match('a', 'X', 'medium', { method: 'cache' }) };
+    expect(plan({ sourceTracks, matches }).flagged).toHaveLength(1);
+    expect(plan({ sourceTracks, matches, targetEntries: entries(['X']) }).flagged).toEqual([]);
+  });
+
   it('treats missing, skipped, target-less and none-confidence matches as unmatched', () => {
     const result = plan({
       sourceTracks: [tr('a'), tr('b'), tr('c'), tr('d')],
@@ -258,6 +265,22 @@ describe('buildSyncPlan removals', () => {
     expect(apply(ids, result)).toEqual(['A', 'B', 'C']);
   });
 
+  it.each(['spotify', 'youtube-music'] as const)(
+    'keeps one copy of a soft duplicate that a source track matches (%s)',
+    (provider) => {
+      const withIsrc = (ids: string[]) =>
+        entries(ids).map((e) => ({ ...e, track: { ...e.track, isrc: '1' } }));
+      const options = { ...sourceFor(['A2']), targetProvider: provider, aggressiveDedupe: true };
+      const before = ['A', 'A2', 'A', 'A2'];
+      const first = plan({ ...options, targetEntries: withIsrc(before) });
+      const after = apply(before, first, provider);
+      expect(after).toEqual(['A', 'A2']);
+
+      const second = plan({ ...options, targetEntries: withIsrc(after) });
+      expect(second).toMatchObject({ toAdd: [], toRemove: [], reinserts: [] });
+    },
+  );
+
   it.each([
     ['spotify', false],
     ['youtube-music', false],
@@ -315,6 +338,14 @@ describe('buildSyncPlan restores (D24)', () => {
       { trackId: 'A', position: 0 },
       { trackId: 'B', position: 1 },
     ]);
+  });
+
+  it('counts items the provider skipped when clamping', () => {
+    const result = plan({
+      targetEntries: [{ track: tr('X'), position: 3 }],
+      pendingReinserts: [{ trackId: 'A', position: 3 }],
+    });
+    expect(result.reinserts).toEqual([{ trackId: 'A', position: 3 }]);
   });
 
   it('counts removed occurrences when clamping', () => {
