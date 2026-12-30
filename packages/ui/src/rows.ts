@@ -17,12 +17,18 @@ export function connectedAs(accountLabel: string, method?: keyof typeof METHOD_L
 }
 
 export function playlistMeta(trackCount: number, owner?: string): string {
-  const tracks = `${formatCount(trackCount)} tracks`;
+  const tracks = `${formatCount(trackCount)} ${trackCount === 1 ? 'track' : 'tracks'}`;
   return owner ? `${tracks} · ${owner}` : tracks;
 }
 
-export function playlistLabel(name: string, trackCount: number, service: ServiceId): string {
-  return `${name}, ${playlistMeta(trackCount)}, ${SERVICE_META[service].name}`;
+export function playlistLabel(
+  name: string,
+  trackCount: number,
+  service: ServiceId,
+  badge?: string,
+): string {
+  const label = `${name}, ${playlistMeta(trackCount)}, ${SERVICE_META[service].name}`;
+  return badge ? `${label}, ${badge}` : label;
 }
 
 export function trackSubtitle(artist: string, durationMs?: number): string {

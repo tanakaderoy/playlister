@@ -46,7 +46,7 @@ export function PlaylistRow({
 }: PlaylistRowProps) {
   const theme = useTheme();
   const { colors } = theme;
-  const label = playlistLabel(name, trackCount, service);
+  const label = playlistLabel(name, trackCount, service, badge?.label);
   const radio = role === 'radio';
   const radius = selected ? radii.lg : radii.none;
 

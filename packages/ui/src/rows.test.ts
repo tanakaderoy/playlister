@@ -18,12 +18,17 @@ describe('connectedAs', () => {
 describe('playlist text', () => {
   it('formats the count and appends the owner', () => {
     expect(playlistMeta(1812)).toBe('1,812 tracks');
+    expect(playlistMeta(1)).toBe('1 track');
+    expect(playlistMeta(0)).toBe('0 tracks');
     expect(playlistMeta(812, 'by sample')).toBe('812 tracks · by sample');
   });
 
   it('labels a row with name, count and service', () => {
     expect(playlistLabel('Late Night Jazz', 812, 'spotify')).toBe(
       'Late Night Jazz, 812 tracks, Spotify',
+    );
+    expect(playlistLabel('Late Night Jazz', 812, 'spotify', 'Synced')).toBe(
+      'Late Night Jazz, 812 tracks, Spotify, Synced',
     );
   });
 });
