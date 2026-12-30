@@ -109,7 +109,7 @@ function cleanYouTubeTitle(rawTitle: string, artists: string[]): string {
 const BRACKETED_FEATURED = /[([]\s*(?:feat\.?|ft\.?|featuring|with)\s+([^)\]]+)[)\]]?/.source;
 /** `feat. X`: the credit ends at a dash separator or a bracket. */
 const TRAILING_FEATURED =
-  /(?<![p{L}p{N}])(?:feat\.?|ft\.?|featuring)\s+((?:(?!\s+[-–—]\s)[^()[\]])+)/.source;
+  /(?<![\p{L}\p{N}])(?:feat\.?|ft\.?|featuring)\s+((?:(?!\s+[-–—]\s)[^()[\]])+)/u.source;
 const FEATURED = new RegExp(`\\s*(?:${BRACKETED_FEATURED}|${TRAILING_FEATURED})`, 'iu');
 const FEATURED_SEPARATOR = /,| & | and | x /i;
 
