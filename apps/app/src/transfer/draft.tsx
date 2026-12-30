@@ -23,6 +23,10 @@ function applyPatch(draft: TransferDraft, patch: Partial<TransferDraft>): Transf
   if ('sourcePlaylist' in patch && patch.sourcePlaylist?.id !== draft.sourcePlaylist?.id) {
     return { ...draft, targetProvider: undefined, destination: undefined, ...patch };
   }
+  // A destination is a playlist on one service, so it never carries over to another.
+  if ('targetProvider' in patch && patch.targetProvider !== draft.targetProvider) {
+    return { ...draft, destination: undefined, ...patch };
+  }
   return { ...draft, ...patch };
 }
 
@@ -43,6 +47,8 @@ const subscribe = (listener: () => void) => {
   };
 };
 const snapshot = () => current;
+/** The draft as it is now, for work that has to notice a change made while it was waiting. */
+export const currentDraft = snapshot;
 const update = (patch: Partial<TransferDraft>) => set(applyPatch(current, patch));
 const reset = () => set({});
 
