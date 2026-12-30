@@ -79,7 +79,10 @@ export function ServiceConnectCard({
     <View role="group" aria-label={`${name}, ${chip.label}`} testID={testID}>
       <Card padding="lg">
         <View style={styles.header}>
-          <ServiceBadge service={service} size="md" />
+          {/* The badge and chip align themselves to the start of their parent. */}
+          <View>
+            <ServiceBadge service={service} size="md" />
+          </View>
           <View style={[styles.chip, { backgroundColor: colors[chip.fill] }]}>
             {chip.icon ? <Icon name={chip.icon} size={16} color={chip.color} /> : null}
             <Text variant="caption" color={chip.color} numberOfLines={1}>
