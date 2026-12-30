@@ -45,7 +45,13 @@ export function SegmentedControl<T extends string>({
   const stretch = fullWidth ?? breakpoint === 'sm';
   const selectedIndex = options.findIndex((option) => option.value === value);
 
-  const [segmentWidth, setSegmentWidth] = useState(0);
+  // Stretched segments differ in width: each gets what its label needs and a share of the rest.
+  const [widths, setWidths] = useState<Partial<Record<T, number>>>({});
+  const segmentWidth = widths[value] ?? 0;
+  // Summed, because react-native-web reports no layout when a segment only moves.
+  const offset = options
+    .slice(0, Math.max(selectedIndex, 0))
+    .reduce((sum, option) => sum + (widths[option.value] ?? 0), 0);
   const [labelWidths, setLabelWidths] = useState<Partial<Record<T, number>>>({});
   // Content-sized controls still give every segment the width of the widest label.
   const widestLabel = Math.ceil(Math.max(0, ...options.map((o) => labelWidths[o.value] ?? 0)));
@@ -57,7 +63,7 @@ export function SegmentedControl<T extends string>({
   const slideMs = motionDuration('base', reduced);
 
   useEffect(() => {
-    const toValue = Math.max(selectedIndex, 0) * segmentWidth;
+    const toValue = offset;
     // Slide when the selection changes; jump when only the layout does.
     if (shownIndex.current === selectedIndex) {
       translateX.setValue(toValue);
@@ -72,7 +78,7 @@ export function SegmentedControl<T extends string>({
     });
     animation.start();
     return () => animation.stop();
-  }, [translateX, selectedIndex, segmentWidth, slideMs]);
+  }, [translateX, selectedIndex, offset, slideMs]);
 
   const handleKey = (key: string): boolean => {
     const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
@@ -130,9 +136,10 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected }}
             aria-selected={selected}
             onPress={() => onChange(option.value)}
-            onLayout={
-              index === 0 ? (event) => setSegmentWidth(event.nativeEvent.layout.width) : undefined
-            }
+            onLayout={(event) => {
+              const { width } = event.nativeEvent.layout;
+              setWidths((known) => ({ ...known, [option.value]: width }));
+            }}
             {...(Platform.OS === 'web' && {
               onKeyDown: (event: object) => {
                 // react-native-web passes the DOM event, which React Native's types don't describe.
@@ -143,7 +150,7 @@ export function SegmentedControl<T extends string>({
                 preventDefault.call(event);
               },
             })}
-            style={[styles.segment, stretch ? styles.equal : { width: contentWidth }, webNoOutline]}
+            style={[styles.segment, stretch ? styles.share : { width: contentWidth }, webNoOutline]}
           >
             {(state) => (
               <View
@@ -210,7 +217,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   segment: { paddingVertical: TOUCH_OVERHANG + TRACK_INSET },
-  equal: { flex: 1 },
+  share: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   segmentFace: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   selectedLabel: { fontWeight: '600' },
 });

@@ -7,7 +7,13 @@ import type { MusicProvider } from '../providers/types';
 import { createHistoryRepo, createJobsRepo, createLinksRepo } from '../storage/repos';
 import { defaultSleep } from '../util/throttle';
 import { nextPacificMidnight, pacificDay } from '../util/time';
-import { findExistingTarget, isRunnable, isSourcePlaylist, restartFromTargetRead } from './job';
+import {
+  findExistingTarget,
+  isChosenPlaylist,
+  isRunnable,
+  isSourcePlaylist,
+  restartFromTargetRead,
+} from './job';
 import { buildSyncPlan, needsReviewCount } from './plan';
 import { applyReviewDecisions, type ReviewDecision } from './review';
 import type { EngineDeps, HistoryEntry, SyncJob, SyncPhase, SyncPlan } from './types';
@@ -86,6 +92,7 @@ async function lookUpTarget(ctx: StepContext): Promise<void> {
       id: target.id,
       getPlaylist: (ref, s) => count(target.getPlaylist(ref, s)),
       findPlaylistsByName: (name, s) => count(target.findPlaylistsByName(name, s)),
+      isInLibrary: (id, s) => count(target.isInLibrary(id, s)),
     },
     signal,
   });
@@ -101,12 +108,23 @@ async function resolveTarget(ctx: StepContext): Promise<void> {
   let resolved = false;
 
   if (playlistId && (resolvedBy === 'user' || resolvedBy === 'link')) {
+    const chosen = isChosenPlaylist(job.target);
     const playlist = isSourcePlaylist(job.source, job.target.provider, playlistId)
       ? null
       : await findPlaylist(ctx, playlistId);
     if (playlist) {
       useExisting(job, playlist, resolvedBy);
       resolved = true;
+    } else if (chosen) {
+      // Failing keeps the target as it is, so that a retry checks the same playlist again.
+      const own = isSourcePlaylist(job.source, job.target.provider, playlistId);
+      throw new ProviderError({
+        code: own ? 'invalid_input' : 'not_found',
+        provider: job.target.provider,
+        message: own
+          ? 'A playlist cannot be copied into itself'
+          : `"${job.target.name}" no longer exists`,
+      });
     } else {
       job.target.playlistId = undefined;
     }
@@ -634,7 +652,8 @@ async function onBackendFailure(
 
 /**
  * A call said the target playlist is gone. Only if `getPlaylist` agrees is it resolved again, once;
- * otherwise nothing is forgotten, so that a retry can restore what is missing.
+ * otherwise nothing is forgotten, so that a retry can restore what is missing. A playlist that the
+ * user chose is never replaced: the job fails, or finishes cancelling.
  */
 async function onTargetGone(
   job: SyncJob,
@@ -649,7 +668,8 @@ async function onTargetGone(
     resumePhase: job.phase,
     error,
   };
-  if (job.notFoundRestarted) return failed;
+  const chosen = isChosenPlaylist(job.target);
+  if (job.notFoundRestarted && !chosen) return failed;
   const { playlistId } = job.target;
   if (playlistId) {
     try {
@@ -666,6 +686,8 @@ async function onTargetGone(
   }
   if (job.linkId) await createLinksRepo(deps.store).remove(job.linkId);
   if (job.cancelRequested) return finish(job, 'cancelled', deps);
+  // Pending reinserts stay, in case the playlist comes back before a retry.
+  if (chosen) return failed;
   const { provider, name, sameNameIds } = job.target;
   return {
     ...job,

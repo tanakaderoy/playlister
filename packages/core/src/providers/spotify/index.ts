@@ -57,6 +57,7 @@ export function createSpotifyProvider(ctx: ProviderContext): SpotifyProvider {
     getPlaylist: reads.getPlaylist,
     getEntries: reads.getEntries,
     findPlaylistsByName: reads.findPlaylistsByName,
+    isInLibrary: reads.isInLibrary,
     searchBatch: createSpotifySearch(get),
     createPlaylist: writes.createPlaylist,
     addTracks: writes.addTracks,

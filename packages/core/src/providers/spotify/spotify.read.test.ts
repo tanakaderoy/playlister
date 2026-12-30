@@ -232,6 +232,18 @@ describe('findPlaylistsByName', () => {
   });
 });
 
+describe('isInLibrary', () => {
+  it('answers from the list that the name lookup fetched', async () => {
+    const { provider, requests } = setup();
+    await provider.findPlaylistsByName('road trip');
+    const count = requests.length;
+
+    await expect(provider.isInLibrary('plRoad1')).resolves.toBe(true);
+    await expect(provider.isInLibrary('gone')).resolves.toBe(false);
+    expect(requests).toHaveLength(count);
+  });
+});
+
 describe('searchBatch', () => {
   const query: TrackQuery = {
     key: 'src1',
