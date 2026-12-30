@@ -68,4 +68,5 @@ export function getProvider(
 /** Drops the memoized instances: they cache the account and its playlists. */
 export function resetProviders(): void {
   spotify = undefined;
+  apple = undefined;
 }

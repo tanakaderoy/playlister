@@ -143,6 +143,7 @@ export interface CardProps {
 ```ts
 export interface ListRowProps {
   title: string;
+  titleLines?: number;               // default 1
   subtitle?: string;                 // 1 line, textMuted
   leading?: React.ReactNode;         // icon (20) / ServiceBadge / artwork
   trailing?: React.ReactNode;        // value text, Switch, chevron, Button sm
@@ -150,11 +151,12 @@ export interface ListRowProps {
   onPress?: () => void;
   divider?: boolean;                 // 1px `border` inset from left by leading width + space.md
   disabled?: boolean;
+  destructive?: boolean;             // title in `danger`
   testID?: string;
 }
 ```
 
-- **Layout:** `minHeight: 56` (64 when a subtitle is present), padding X `space.lg`, padding Y `space.md`. Leading, body and trailing are separated by `space.md`. The title is `body` with `text` color, 1 line. The subtitle is `footnote` with `textMuted`, 1 line.
+- **Layout:** `minHeight: 56` (64 when a subtitle is present), padding X `space.lg`, padding Y `space.md`. Leading, body and trailing are separated by `space.md`. The title is `body` with `text` color, 1 line (`titleLines`). The subtitle is `footnote` with `textMuted`, 1 line.
 - **A11y:** with `onPress`, `accessibilityRole="button"` and label `"${title}, ${subtitle}"`. Without it, the row is a `text` group.
 - **Web:** hover overlay.
 
@@ -249,7 +251,11 @@ export interface PlaylistRowProps {
 
 ```ts
 export type MatchStatus = 'matched' | 'low' | 'notFound' | 'skipped' | 'duplicate' | 'pending' | 'added';
-export interface MatchStatusChipProps { status: MatchStatus; confidence?: number /* 0–1 */ }
+export interface MatchStatusChipProps {
+  status: MatchStatus;
+  confidence?: number /* 0–1 */;
+  label?: string;                    // replaces the status's own text
+}
 ```
 
 | status | icon | fill / text | label |

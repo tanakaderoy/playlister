@@ -51,7 +51,9 @@ dataStore
 
 useReview.subscribe(({ byJob, loaded }, previous) => {
   if (!loaded || byJob === previous.byJob) return;
-  dataStore
-    .set(KEY, JSON.stringify(byJob))
-    .catch((error: unknown) => console.warn('Could not store the review choices.', error));
+  // No empty record, so that loading writes nothing and "Clear all data" leaves storage empty.
+  const stored = Object.keys(byJob).length
+    ? dataStore.set(KEY, JSON.stringify(byJob))
+    : dataStore.remove(KEY);
+  stored.catch((error: unknown) => console.warn('Could not store the review choices.', error));
 });

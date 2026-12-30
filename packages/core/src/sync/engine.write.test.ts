@@ -199,6 +199,34 @@ describe('full runs', () => {
     expect(callsTo(target, 'removeEntries')).toHaveLength(0);
   });
 
+  it('merges into a chosen playlist: adds only new songs and leaves the rest alone', async () => {
+    const all = catalog(6);
+    // Songs 0 and 1 as other releases (one shares only its ISRC, one only its name and length).
+    const single0 = { ...all[0]!, id: 's0', title: 'Song number 0 - Single Edit' };
+    const single1 = { ...all[1]!, id: 's1', isrc: 'OTHER1' };
+    const own = extra('spotify', 0);
+    const existing = [own, single0, all[2]!, own, single1, all[2]!];
+    const { deps, target } = setup({
+      source: sources(6),
+      catalog: all,
+      existing,
+      targetName: 'My amapiano',
+    });
+    const chosen = { playlistId: 'tgt', name: 'My amapiano', create: false } as const;
+    const job = await run(newJob({ ...chosen, resolvedBy: 'user' }), deps);
+
+    const merged = [...existing.map((t) => t.id), 't3', 't4', 't5'];
+    expect(job.phase).toBe('completed');
+    expect(idsOf(target, 'tgt')).toEqual(merged);
+    expect(summarizeJob(job)).toMatchObject({ added: 3, alreadyPresent: 3, duplicatesRemoved: 0 });
+
+    // The second time every match comes from the cache.
+    const again = await run(newJob({ ...chosen, resolvedBy: 'user' }, {}, 'again'), deps);
+    expect(summarizeJob(again)).toMatchObject({ added: 0, alreadyPresent: 6 });
+    expect(idsOf(target, 'tgt')).toEqual(merged);
+    expect(callsTo(target, 'removeEntries')).toHaveLength(0);
+  });
+
   it('keeps the order on a service that removes every occurrence', async () => {
     const all = catalog(12);
     const existing = [...all.slice(0, 8), all[1]!, all[9]!, all[3]!, all[1]!];

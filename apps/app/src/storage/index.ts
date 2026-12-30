@@ -7,7 +7,7 @@ import {
 } from '@playlister/core';
 import { dataStore } from './dataStore';
 
-export { dataStore } from './dataStore';
+export { dataStore, eraseDataStore } from './dataStore';
 export { secureStore } from './secureStore';
 
 export const settingsRepo = createSettingsRepo(dataStore);
