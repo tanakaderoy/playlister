@@ -1,0 +1,50 @@
+{
+  "data": [
+    {
+      "id": "pl.x",
+      "type": "playlists",
+      "attributes": {
+        "name": "Road Trip",
+        "curatorName": "Apple Music",
+        "description": { "standard": "Songs for the road." },
+        "artwork": { "url": "https://example.com/art/{w}x{h}bb.jpg" },
+        "url": "https://music.apple.com/us/playlist/road-trip/pl.x",
+        "lastModifiedDate": "2026-12-01T00:00:00Z",
+        "playlistType": "editorial"
+      },
+      "relationships": {
+        "tracks": {
+          "data": [
+            {
+              "id": "1",
+              "type": "songs",
+              "attributes": {
+                "name": "First",
+                "artistName": "One",
+                "albumName": "Album",
+                "durationInMillis": 200000,
+                "isrc": "USAAA0000001",
+                "playParams": { "id": "1" }
+              }
+            },
+            {
+              "id": "2",
+              "type": "songs",
+              "attributes": {
+                "name": "Second",
+                "artistName": "Two & Three",
+                "durationInMillis": 180000,
+                "playParams": { "id": "2" }
+              }
+            },
+            {
+              "id": "3",
+              "type": "music-videos",
+              "attributes": { "name": "Third", "artistName": "Four" }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
