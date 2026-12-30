@@ -12,6 +12,7 @@ import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnections } from '../state/connections';
 import { useSettings } from '../state/settings';
 import { jobsRepo } from '../storage';
 
@@ -65,6 +66,7 @@ export default function RootLayout() {
   const theme = useSettings((state) => state.settings.theme);
 
   useEffect(() => {
+    useConnections.getState().hydrate();
     useSettings
       .getState()
       .hydrate()

@@ -1,3 +1,4 @@
+import { ProviderError } from '@playlister/core';
 import {
   Button,
   Card,
@@ -23,8 +24,11 @@ import {
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { disconnectSpotify, useSpotifySignIn } from '../../auth/spotify';
+import { useConnections } from '../../state/connections';
 import { useSettings } from '../../state/settings';
 import { dataStore, secureStore } from '../../storage';
+import { getSpotify } from '../../sync/providers';
 
 const VARIANTS = Object.keys(typography) as TypographyVariant[];
 const noop = () => {};
@@ -110,6 +114,62 @@ function StorageSection({ onThemeSaved }: { onThemeSaved: () => void }) {
         }}
         accessibilityLabel="Saved theme"
       />
+    </View>
+  );
+}
+
+/** Manual check of the Spotify sign-in and the provider wiring. */
+function SpotifySection() {
+  const connection = useConnections((state) => state.spotify);
+  const { signIn, ready } = useSpotifySignIn();
+  const [result, setResult] = useState('');
+
+  const detail =
+    connection.status === 'connected'
+      ? ` as ${connection.accountLabel}`
+      : connection.status === 'error'
+        ? `: ${connection.message}`
+        : '';
+
+  const listPlaylists = async () => {
+    setResult('Loading…');
+    try {
+      const { items } = await getSpotify().listPlaylists(null);
+      const names = items.slice(0, 5).map((playlist) => playlist.name);
+      setResult(names.join('\n') || '(no playlists)');
+    } catch (error) {
+      const { spotify, set } = useConnections.getState();
+      const rejected = error instanceof ProviderError && error.code === 'auth_invalid';
+      if (rejected && spotify.status === 'connected') {
+        set('spotify', { status: 'expired', accountLabel: spotify.accountLabel });
+      }
+      setResult(error instanceof ProviderError ? `${error.code}: ${error.message}` : 'Failed');
+    }
+  };
+
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        SPOTIFY
+      </Text>
+      <Text>{`Status: ${connection.status}${detail}`}</Text>
+      <Button
+        label="Connect"
+        disabled={!ready || connection.status === 'connecting'}
+        onPress={() => {
+          setResult('');
+          signIn();
+        }}
+      />
+      <Button
+        label="Disconnect"
+        onPress={() => {
+          setResult('');
+          disconnectSpotify().catch(() => setResult('Could not disconnect'));
+        }}
+      />
+      <Button label="List 5 playlists" onPress={listPlaylists} />
+      <Text>{result}</Text>
     </View>
   );
 }
@@ -242,6 +302,8 @@ function Gallery({ onToggle, onThemeSaved }: { onToggle: () => void; onThemeSave
       </View>
 
       <StorageSection onThemeSaved={onThemeSaved} />
+
+      <SpotifySection />
     </ScrollView>
   );
 }
