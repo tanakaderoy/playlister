@@ -213,17 +213,20 @@ Unsupported methods throw `new ProviderError({ code: 'unsupported', provider, re
 ### 4.1 Normalization (`match/normalize.ts`)
 
 `normalizeText(s)` — applied to titles, artists, albums, playlist names:
-1. `s.normalize('NFKD').replace(/\p{M}/gu, '')` (strip diacritics), lowercase.
+1. `s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')` (strip Latin-style diacritics only, so `が` stays distinct from `か` and Indic vowel signs survive), lowercase.
 2. Replace `&` → ` and `, `+` → ` and `, `’` / `‘` / `` ` `` → `'`, then remove `'`.
-3. Replace any char not `[\p{L}\p{N}]` with a space; collapse whitespace; trim.
+3. Replace any char not `[\p{L}\p{N}\p{M}]` with a space, drop marks that follow no letter or number (e.g. emoji variation selectors); collapse whitespace; trim. The result may be `''`.
 
 `parseTitle(rawTitle, artists, provider)` → `{ core: string; featured: string[]; tags: Set<VersionTag> }`:
 1. **YouTube cleanup first** (only when `provider === 'youtube-music'`): if the title matches `^(.+?)\s[-–—]\s(.+)$` and the left part fuzzy-equals (Dice ≥ 0.8) one of the artists, keep only the right part. Remove noise segments (case-insensitive) in `()`/`[]` or after `|`: `official (music )?video`, `official audio`, `official lyric video`, `lyrics?`, `audio`, `video`, `visualizer`, `hd`, `hq`, `4k`, `mv`, `m/v`.
-2. **Featured artists**: extract and remove `(feat. X)`, `[ft. X]`, `(with X)`, and trailing ` feat. X` / ` ft. X` / ` featuring X` (regex `/\s*[(\[]?\s*(?:feat\.?|ft\.?|featuring|with)\s+([^)\]]+)[)\]]?/i`). Split X on `,`, ` & `, ` and `, ` x `.
+2. **Featured artists**: repeatedly extract and remove credits, then split X on `,`, ` & `, ` and `, ` x `. Two forms (case-insensitive):
+   - bracketed: `(feat. X)`, `[ft. X]`, `(featuring X)`, `(with X)`. `with` introduces a credit only in this form.
+   - unbracketed: `feat. X`, `ft. X`, `featuring X`, where the keyword is not part of a longer word (`Soft Rock` has none). X ends before a dash separator (` - `, ` – `, ` — `) or an opening or closing bracket.
 3. **Version tags** — detect (anywhere in title, including ` - ` suffixes and brackets) and record into `tags`:
    `live`, `remix`, `acoustic`, `instrumental`, `karaoke`, `demo`, `cover`, `sped up`, `slowed`, `reverb`, `extended`, `a cappella`/`acapella`, `orchestral`, `piano version`, `unplugged`, `edit` (except `radio edit`).
-4. **Strip neutral suffixes** (removed, not recorded): `remaster(ed)?( \d{4})?`, `\d{4} remaster(ed)?`, `radio edit`, `single version`, `album version`, `mono`, `stereo`, `deluxe( edition)?`, `bonus track`, `explicit`, `clean`, `original mix`, `from ".*"` / `from the .* soundtrack`. Pattern applies to ` - <suffix>` and bracketed forms.
+4. **Strip neutral suffixes** (removed, not recorded): `remaster(ed)?( \d{4})?`, `\d{4} remaster(ed)?`, `remastered version` (optional year before or after), `radio edit`, `single version`, `album version`, `mono`, `stereo`, `deluxe( edition)?`, `bonus track`, `explicit`, `clean`, `original mix`, `from ".*"` / `from the .* soundtrack`. Pattern applies to ` - <suffix>` and bracketed forms.
 5. Remove all remaining bracketed segments **only if** they contain no tag word; then `normalizeText`.
+6. A non-empty title never yields an empty core: fall back to `normalizeText(rawTitle)`, and if that is also empty, to the trimmed, lowercased raw title.
 
 `normalizeArtists(artists, provider)`:
 - Split each entry on `,`, ` & `, ` and `, ` x `, ` feat. `, ` ft. `; YouTube: strip trailing ` - Topic`, `VEVO` suffix (`/vevo$/i`), `official`.
