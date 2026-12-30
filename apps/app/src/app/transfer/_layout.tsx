@@ -1,5 +1,10 @@
 import { Stack } from 'expo-router';
+import { TransferDraftProvider } from '../../transfer/draft';
 
 export default function TransferLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <TransferDraftProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </TransferDraftProvider>
+  );
 }
