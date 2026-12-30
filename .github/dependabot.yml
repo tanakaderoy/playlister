@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "⬆️ chore(deps)" }
+    open-pull-requests-limit: 5
+    groups:
+      expo-sdk:
+        patterns: ['expo', 'expo-*', '@expo/*', 'react', 'react-dom', 'react-native', 'react-native-*', '@react-native-async-storage/*', '@types/react']
+      tooling:
+        patterns: ['turbo', '@biomejs/biome', 'typescript', 'vitest', 'vite', '@vitest/*', 'lefthook', 'netlify-cli', '@netlify/*', '@types/node']
+      runtime:
+        patterns: ['youtubei.js', 'zod', 'zustand']
+    ignore:
+      # Expo SDK upgrades are done deliberately with `npx expo install --fix`
+      - dependency-name: 'expo'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-native'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "⬆️ chore(deps)" }
+    groups:
+      actions: { patterns: ['*'] }

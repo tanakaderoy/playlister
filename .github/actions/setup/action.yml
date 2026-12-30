@@ -1,0 +1,27 @@
+name: Setup
+description: Node 24 + Yarn via Corepack + cached node_modules
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+
+    - name: Enable Corepack
+      shell: bash
+      run: corepack enable
+
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache@v6
+      with:
+        path: |
+          node_modules
+          */*/node_modules
+          .yarn/install-state.gz
+        key: nm-${{ runner.os }}-node24-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+
+    - name: Install
+      if: steps.nm.outputs.cache-hit != 'true'
+      shell: bash
+      run: yarn install --immutable
