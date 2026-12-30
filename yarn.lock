@@ -3616,6 +3616,7 @@ __metadata:
     expo-linking: "npm:~58.0.18"
     expo-router: "npm:~58.1.2"
     expo-secure-store: "npm:~58.0.4"
+    expo-splash-screen: "npm:~58.0.16"
     expo-status-bar: "npm:~58.0.6"
     expo-system-ui: "npm:~58.0.7"
     expo-web-browser: "npm:~58.1.0"
@@ -7513,6 +7514,19 @@ __metadata:
   version: 58.1.2
   resolution: "expo-server@npm:58.1.2"
   checksum: 10c0/91f1fd307241e6a234b96190358ab267939aa2a660b885e12efa49830fb3648a7da2454ee546f6478142a3fd971cb6d1760abfb2c1be519ce78aa8c6e7837c2f
+  languageName: node
+  linkType: hard
+
+"expo-splash-screen@npm:~58.0.16":
+  version: 58.0.16
+  resolution: "expo-splash-screen@npm:58.0.16"
+  dependencies:
+    "@expo/config-plugins": "npm:~58.0.15"
+    "@expo/image-utils": "npm:^0.12.7"
+    xml2js: "npm:0.6.0"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/02579ab73e88e5ce0c774fae13e31b294cf11b5b83f6e72cdb07ddbc039dbcaf3fb33cf4e1ccc950cd6b01beb6620f115911a6e00d7e0594c42ba97c25503b60
   languageName: node
   linkType: hard
 
