@@ -1,3 +1,4 @@
+import { getJobProgress, type SyncJob } from '@playlister/core';
 import {
   colors,
   layout,
@@ -5,8 +6,9 @@ import {
   ToastProvider,
   useBreakpoint,
   useTheme,
+  useToast,
 } from '@playlister/ui';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect } from 'react';
@@ -15,6 +17,37 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnections } from '../state/connections';
 import { useSettings } from '../state/settings';
 import { jobsRepo } from '../storage';
+import { startRunner } from '../sync/runner';
+
+/** "Picked up where you left off · 420 of 812 done" (design: screens §5). */
+function resumedMessage(job: SyncJob): string {
+  const { writing, matching } = getJobProgress(job).phases;
+  const { done, total } = writing.total ? writing : matching;
+  const message = 'Picked up where you left off';
+  return total ? `${message} · ${done} of ${total} done` : message;
+}
+
+/** Resumes interrupted transfers once the app is ready for them. */
+function ResumeJobs() {
+  const hydrated = useSettings((state) => state.hydrated);
+  // The sign-in popup loads the whole app and closes within moments, so it must not take on a job.
+  const signingIn = usePathname().startsWith('/oauth/');
+  const toast = useToast();
+
+  useEffect(() => {
+    if (!hydrated || signingIn) return;
+    useConnections
+      .getState()
+      .hydrate()
+      .then(startRunner)
+      .then(({ resumed }) => {
+        for (const job of resumed) toast.show({ message: resumedMessage(job) });
+      })
+      .catch((error: unknown) => console.warn('Could not resume transfers.', error));
+  }, [hydrated, signingIn, toast]);
+
+  return null;
+}
 
 function RootStack() {
   const { name } = useTheme();
@@ -77,6 +110,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider mode={theme}>
       <Toasts>
+        <ResumeJobs />
         <HydrationGate />
       </Toasts>
     </ThemeProvider>

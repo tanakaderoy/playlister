@@ -29,9 +29,11 @@ export {
 export * from './sync/engine';
 export * from './sync/export';
 export * from './sync/job';
+export * from './sync/lock';
 export * from './sync/plan';
 export * from './sync/progress';
 export * from './sync/review';
+export * from './sync/runner';
 export * from './sync/types';
 export * from './util/http';
 export * from './util/ids';
