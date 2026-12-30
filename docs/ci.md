@@ -250,7 +250,8 @@ env:
   NODE_ENV: production
   EXPO_PUBLIC_SPOTIFY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_SPOTIFY_CLIENT_ID }}
   EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
-  EXPO_PUBLIC_API_BASE_URL: ${{ vars.WEB_ORIGIN }}
+  # Test builds use the `main` deploy: production only changes with a release.
+  EXPO_PUBLIC_API_BASE_URL: ${{ startsWith(github.ref, 'refs/tags/v') && vars.WEB_ORIGIN || 'https://main--playlister-app.netlify.app' }}
   EXPO_PUBLIC_WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
   GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" -Dorg.gradle.workers.max=4
 
