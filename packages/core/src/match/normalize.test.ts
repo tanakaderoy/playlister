@@ -195,6 +195,8 @@ describe('normalizeText', () => {
     ['が', 'が'],
     ['か', 'か'],
     ['か\u3099', 'が'],
+    ['Май', 'май'],
+    ['Ά Café', 'α cafe'],
     ['हिन्दी गीत', 'हिन्दी गीत'],
     ['한글', '한글'],
     ['Love ❤️', 'love'],
@@ -220,6 +222,11 @@ describe('normalizeArtists', () => {
 describe('normalizePlaylistName', () => {
   it('normalizes like text', () => {
     expect(normalizePlaylistName('Road  Trip!')).toBe('road trip');
+  });
+
+  it('keeps emoji-only names apart', () => {
+    expect(normalizePlaylistName(' 🔥 ')).toBe('🔥');
+    expect(normalizePlaylistName('🔥')).not.toBe(normalizePlaylistName('💧'));
   });
 });
 

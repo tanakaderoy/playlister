@@ -51,7 +51,7 @@ Scopes: `playlist-read-private playlist-read-collaborative playlist-modify-publi
 | Add items | `POST /playlists/{id}/items` body `{ "uris": ["spotify:track:…", …], "position": 12? }` | **Max 100 uris.** → `{ snapshot_id }`. Omit `position` to append. |
 | Remove items | `DELETE /playlists/{id}/items` body `{ "items": [{ "uri": "spotify:track:…" }], "snapshot_id": "…" }` | **Max 100.** Removes **all occurrences** of each uri (see core-domain §5 reinsert rule). Body key is `items` (was `tracks` before 2026). |
 | Search (ISRC) | `GET /search?type=track&limit=5&q=isrc:USUM71703861` | `tracks.items[]`. |
-| Search (fuzzy) | `GET /search?type=track&limit=10&q=track:"<title>" artist:"<artist>"` | **limit max 10.** Optional `best_match=true` (Dec 2026) — not needed. |
+| Search (fuzzy) | `GET /search?type=track&limit=10&q=track:"<title>" artist:"<artist>"` | **limit max 10**, `q` max 250 characters. Optional `best_match=true` (Dec 2026) — not needed. |
 | Several tracks | `GET /tracks?ids=…` (≤ 50) | Restored for Personal tier in Dec 2026; not required by our flow. |
 
 Mapping → `Track`: `{ id, provider:'spotify', title: name, artists: artists.map(a=>a.name), album: album.name, durationMs: duration_ms, isrc: external_ids?.isrc?.toUpperCase(), explicit, playable: !is_local && is_playable !== false, url: external_urls.spotify }`. Track ids for add/remove are converted to `spotify:track:<id>`.
