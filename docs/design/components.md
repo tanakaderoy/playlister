@@ -375,7 +375,7 @@ export interface SyncProgressPanelProps {
 **Layout (mobile, inside Card, padding `space.xl`):**
 
 1. Route line: ServiceBadge(source) → `arrow-right` (20, `textMuted`) → ServiceBadge(target), gap `space.sm`. Then the playlist name in `title2`, `space.sm` below.
-2. **Hero number** (`space.xl` below): the overall percent in `display`, numeric (e.g. "52%"). Next to it, the ETA line in `callout`, `textMuted` ("about 3 min left" / "Estimating…" / "Continues tomorrow at 09:00").
+2. **Hero number** (`space.xl` below): the overall percent in `display`, numeric (e.g. "52%"). Next to it, the ETA line in `callout`, `textMuted` ("about 3 min left" or "Estimating…" while running, "Continues tomorrow at 09:00", "Paused", "Stopped"; nothing when done, which always shows 100%).
 3. **Overall ProgressBar** `md` (`space.md` below). Weights: reading 10%, matching 45%, writing 45%.
 4. **Phase list** (`space.xl` below): 3 rows, each 48 tall:
    - Status icon (20): done uses `check-circle` in `success`. Active uses a spinner (or `pause-circle` in `warning` when paused). Upcoming uses `circle` in `textMuted`.

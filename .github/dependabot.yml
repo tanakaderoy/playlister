@@ -39,8 +39,54 @@ updates:
       # Expo SDK upgrades are done deliberately with `npx expo install --fix`
       - dependency-name: "expo"
         update-types: ["version-update:semver-major"]
+      # The SDK pins the exact versions of these (security updates still come through)
+      - dependency-name: "react"
+        update-types:
+          [
+            "version-update:semver-patch",
+            "version-update:semver-minor",
+            "version-update:semver-major",
+          ]
+      - dependency-name: "react-dom"
+        update-types:
+          [
+            "version-update:semver-patch",
+            "version-update:semver-minor",
+            "version-update:semver-major",
+          ]
       - dependency-name: "react-native"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+        update-types:
+          [
+            "version-update:semver-patch",
+            "version-update:semver-minor",
+            "version-update:semver-major",
+          ]
+      - dependency-name: "react-native-*"
+        update-types:
+          [
+            "version-update:semver-patch",
+            "version-update:semver-minor",
+            "version-update:semver-major",
+          ]
+      - dependency-name: "@react-native-async-storage/*"
+        update-types:
+          [
+            "version-update:semver-patch",
+            "version-update:semver-minor",
+            "version-update:semver-major",
+          ]
+      - dependency-name: "@types/react"
+        update-types:
+          [
+            "version-update:semver-patch",
+            "version-update:semver-minor",
+            "version-update:semver-major",
+          ]
+      # ADR 0007: stay on TypeScript 6 for now. Node types follow the Node version in use.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }

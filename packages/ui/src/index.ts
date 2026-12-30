@@ -33,6 +33,7 @@ export {
 export { Sheet, type SheetProps } from './components/Sheet';
 export { Skeleton, type SkeletonProps, SkeletonRow } from './components/Skeleton';
 export { Switch, type SwitchProps } from './components/Switch';
+export { SyncProgressPanel, type SyncProgressPanelProps } from './components/SyncProgressPanel';
 export { Text, type TextProps } from './components/Text';
 export { TextField, type TextFieldProps } from './components/TextField';
 export {
@@ -52,6 +53,16 @@ export {
   formatTrackDuration,
   percent,
 } from './format';
+export {
+  createAnnouncer,
+  overallFraction,
+  PHASE_WEIGHTS,
+  type PhaseProgress,
+  phaseStatus,
+  type SyncPhase,
+  type SyncPhase as UiSyncPhase,
+  type SyncRunState,
+} from './progress';
 export { diffFields, type MatchCandidate } from './review';
 export { chipLabel, statusForConfidence } from './status';
 export { interactionStyle, type PressState, withAlpha } from './theme/pressable';

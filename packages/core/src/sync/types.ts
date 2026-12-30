@@ -10,6 +10,11 @@ export interface SyncTarget {
   name: string;
   create: boolean;
   resolvedBy?: 'link' | 'name' | 'created' | 'user';
+  /**
+   * With `create`: playlists that already had this name when the job started. The create guard must
+   * not use them, since the user asked for a new one.
+   */
+  sameNameIds?: string[];
 }
 
 export interface SyncPlan {
