@@ -30,6 +30,7 @@ export {
 } from './components/ServiceConnectCard';
 export { Skeleton, type SkeletonProps, SkeletonRow } from './components/Skeleton';
 export { Switch, type SwitchProps } from './components/Switch';
+export { SyncProgressPanel, type SyncProgressPanelProps } from './components/SyncProgressPanel';
 export { Text, type TextProps } from './components/Text';
 export { TextField, type TextFieldProps } from './components/TextField';
 export { TRACK_ROW_HEIGHT, TrackRow, type TrackRowProps } from './components/TrackRow';
@@ -42,6 +43,16 @@ export {
   formatTrackDuration,
   percent,
 } from './format';
+export {
+  createAnnouncer,
+  overallFraction,
+  PHASE_WEIGHTS,
+  type PhaseProgress,
+  phaseStatus,
+  type SyncPhase,
+  type SyncPhase as UiSyncPhase,
+  type SyncRunState,
+} from './progress';
 export { chipLabel, statusForConfidence } from './status';
 export { interactionStyle, type PressState, withAlpha } from './theme/pressable';
 export { type Theme, type ThemeMode, ThemeProvider, useTheme } from './theme/ThemeProvider';

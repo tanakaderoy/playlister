@@ -12,6 +12,8 @@ import {
   SegmentedControl,
   ServiceBadge,
   Switch,
+  SyncProgressPanel,
+  type SyncRunState,
   space,
   Text,
   ThemeProvider,
@@ -25,6 +27,16 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 const VARIANTS = Object.keys(typography) as TypographyVariant[];
 const noop = () => {};
+const RUN_STATES: SyncRunState[] = [
+  'running',
+  'pausedQuota',
+  'pausedUser',
+  'pausedOffline',
+  'error',
+  'done',
+];
+// Fixed at load so the quota example keeps one resume time.
+const RESUME_AT = new Date(Date.now() + 18 * 60 * 60 * 1000);
 
 function Gallery({ onToggle }: { onToggle: () => void }) {
   const theme = useTheme();
@@ -135,6 +147,37 @@ function Gallery({ onToggle }: { onToggle: () => void }) {
           onChange={setSegment}
           accessibilityLabel="Example filter"
         />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          SYNC PROGRESS PANEL
+        </Text>
+        {RUN_STATES.map((runState) => (
+          <SyncProgressPanel
+            key={runState}
+            source="spotify"
+            target="youtubeMusic"
+            playlistName="Late Night Jazz"
+            currentPhase="writing"
+            phases={{
+              reading: { done: 812, total: 812 },
+              matching: { done: 812, total: 812 },
+              writing: { done: runState === 'done' ? 798 : 190, total: 798 },
+            }}
+            runState={runState}
+            etaSeconds={runState === 'running' ? 180 : undefined}
+            resumeAt={runState === 'pausedQuota' ? RESUME_AT : undefined}
+            quotaUsedToday={{ used: 190, limit: 190 }}
+            counts={{ added: 190, duplicates: 6, needsReview: 9, notFound: 5 }}
+            errorMessage="Your Spotify sign-in expired. Reconnect to continue. Progress is saved."
+            onPause={noop}
+            onResume={noop}
+            onCancel={noop}
+            onReview={noop}
+            onSwitchToCookie={noop}
+          />
+        ))}
       </View>
     </ScrollView>
   );
