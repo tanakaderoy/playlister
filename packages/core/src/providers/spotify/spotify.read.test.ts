@@ -199,6 +199,22 @@ describe('getEntries', () => {
     expect(findTargetDuplicates(entries, { soft: true })).toEqual([]);
   });
 
+  it.each([null, 'spotify:local:::Home+Recording:120'])(
+    'never treats two copies of a local file with id %s as duplicates',
+    async (id) => {
+      const local = { is_local: true, item: { ...itemsPage2.items[0]?.item, id } };
+      const page = { items: [local, { item: null }, local], next: null };
+      const { provider } = setup([['/items', page]]);
+      const { items } = await provider.getEntries('p', null);
+      expect(items.map((e) => [e.track.id, e.position, e.track.playable])).toEqual([
+        ['local:0', 0, false],
+        ['local:2', 2, false],
+      ]);
+      expect(findTargetDuplicates(items, { soft: false })).toEqual([]);
+      expect(findTargetDuplicates(items, { soft: true })).toEqual([]);
+    },
+  );
+
   it('never leaves an id empty', async () => {
     const page = { items: [{ is_local: false, item: { id: '', name: 'x' } }], next: null };
     const { provider } = setup([['/items', page]]);

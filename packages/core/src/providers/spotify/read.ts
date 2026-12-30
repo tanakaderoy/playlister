@@ -37,11 +37,12 @@ function toEntry(raw: RawEntry | null, position: number): PlaylistEntry | null {
   const item = raw?.item;
   if (!item || item.type === 'episode') return null;
   const isLocal = raw.is_local === true || item.is_local === true;
-  // Duplicate detection keys on the id, so it must never be empty. The synthetic ids are not
-  // Spotify ids, and their entries are unplayable.
-  const id = item.id || `${isLocal ? 'local' : 'unavailable'}:${position}`;
+  // Duplicate detection keys on the id. Anything without a real Spotify id gets one per entry and
+  // is unplayable: it cannot be added back, so two copies must never look like duplicates.
+  const spotifyId = isLocal ? undefined : item.id;
+  const id = spotifyId || `${isLocal ? 'local' : 'unavailable'}:${position}`;
   const track = mapSpotifyTrack({ ...item, id, is_local: isLocal });
-  if (!item.id) track.playable = false;
+  if (!spotifyId) track.playable = false;
   return { track, position };
 }
 
