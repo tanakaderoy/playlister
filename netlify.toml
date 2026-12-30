@@ -1,0 +1,22 @@
+[build]
+  # Builds happen in GitHub Actions; Netlify auto-builds are disabled in the UI.
+  publish = "apps/app/dist"
+  command = "echo 'built in CI'"
+
+[functions]
+  directory = "netlify/functions/handlers"
+  node_bundler = "esbuild"
+  # youtubei.js is ESM with dynamic imports; bundle it. If bundling breaks, move it here:
+  # external_node_modules = ["youtubei.js"]
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
