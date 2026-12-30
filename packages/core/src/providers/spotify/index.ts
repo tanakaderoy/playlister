@@ -1,8 +1,9 @@
 import { ProviderError } from '../../errors';
-import { requestJson } from '../../util/http';
+import { type RequestJsonInit, requestJson } from '../../util/http';
 import type { MusicProvider, ProviderCapabilities, ProviderContext } from '../types';
 import { createSpotifyReads } from './read';
 import { createSpotifySearch } from './search';
+import { createSpotifyWrites, type SpotifyRequest } from './write';
 
 export const SPOTIFY_API = 'https://api.spotify.com/v1';
 
@@ -24,17 +25,8 @@ export interface SpotifyProvider extends MusicProvider {
 /** An authorized GET of a path under `SPOTIFY_API`. */
 export type SpotifyGet = <T>(path: string, signal?: AbortSignal) => Promise<T>;
 
-async function unsupported(): Promise<never> {
-  throw new ProviderError({
-    code: 'unsupported',
-    provider: 'spotify',
-    message: 'Writing to Spotify is not supported yet',
-    retryable: false,
-  });
-}
-
 export function createSpotifyProvider(ctx: ProviderContext): SpotifyProvider {
-  const get: SpotifyGet = async <T>(path: string, signal?: AbortSignal) => {
+  const request: SpotifyRequest = async <T>(path: string, init: RequestJsonInit = {}) => {
     if (!ctx.getAccessToken) {
       throw new ProviderError({
         code: 'auth_invalid',
@@ -44,12 +36,18 @@ export function createSpotifyProvider(ctx: ProviderContext): SpotifyProvider {
     }
     const token = await ctx.getAccessToken();
     return requestJson<T>(ctx, 'spotify', `${SPOTIFY_API}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${token}` },
     });
   };
+  const get: SpotifyGet = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal });
 
   const reads = createSpotifyReads(ctx, get);
+  const writes = createSpotifyWrites({
+    request,
+    getMe: reads.getMe,
+    invalidatePlaylistCache: reads.invalidatePlaylistCache,
+  });
 
   return {
     id: 'spotify',
@@ -60,8 +58,8 @@ export function createSpotifyProvider(ctx: ProviderContext): SpotifyProvider {
     getEntries: reads.getEntries,
     findPlaylistsByName: reads.findPlaylistsByName,
     searchBatch: createSpotifySearch(get),
-    createPlaylist: unsupported,
-    addTracks: unsupported,
-    removeEntries: unsupported,
+    createPlaylist: writes.createPlaylist,
+    addTracks: writes.addTracks,
+    removeEntries: writes.removeEntries,
   };
 }

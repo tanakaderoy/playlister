@@ -91,14 +91,6 @@ describe('requests', () => {
     await expect(provider.getMe()).resolves.toMatchObject({ id: 'testuser' });
     expect(sleep).toHaveBeenCalledWith(2000, undefined);
   });
-
-  it('does not write yet', async () => {
-    const { provider } = setup();
-    const unsupported = { code: 'unsupported' };
-    await expect(provider.createPlaylist({ name: 'x' })).rejects.toMatchObject(unsupported);
-    await expect(provider.addTracks('p', ['t'])).rejects.toMatchObject(unsupported);
-    await expect(provider.removeEntries('p', [])).rejects.toMatchObject(unsupported);
-  });
 });
 
 describe('listPlaylists', () => {

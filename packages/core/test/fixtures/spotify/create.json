@@ -1,0 +1,18 @@
+{
+  "id": "plNew1",
+  "name": "Fresh Mix",
+  "description": "Synced by Playlister",
+  "owner": {
+    "id": "testuser"
+  },
+  "collaborative": false,
+  "public": false,
+  "images": [],
+  "external_urls": {
+    "spotify": "https://open.spotify.com/playlist/plNew1"
+  },
+  "snapshot_id": "snap-plNew1",
+  "items": {
+    "total": 0
+  }
+}
