@@ -12,6 +12,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { motionDuration, useReducedMotion } from '../../theme/useReducedMotion';
 import { easing, radii, shadow, space } from '../../tokens';
@@ -70,6 +71,7 @@ export function Overlay({
 }: OverlayProps) {
   const theme = useTheme();
   const reduced = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const titleId = useId();
 
@@ -158,6 +160,9 @@ export function Overlay({
       visible
       transparent
       animationType="none"
+      // Android: draw behind the system bars, so the scrim covers them and `insets` applies.
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={requestClose}
       onShow={focusTitle}
       // react-native-web puts these on its own role="dialog" aria-modal element.
@@ -196,7 +201,9 @@ export function Overlay({
                 theme.name === 'dark' ? theme.colors.surfaceRaised : theme.colors.surface,
             },
             shadow(3, theme.name),
-            placement === 'bottom' ? styles.sheet : styles.modal,
+            placement === 'bottom'
+              ? [styles.sheet, { paddingBottom: insets.bottom }]
+              : styles.modal,
             panelStyle,
             motion,
           ]}

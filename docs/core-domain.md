@@ -304,15 +304,17 @@ export function identityKey(t: Track): string;
 // 'isrc:' + isrc            if isrc
 // 'id:' + provider + ':' + id  otherwise for exact same-provider identity
 export function softKey(t: Track): string;
-// normalized core title + '|' + primary normalized artist + '|' + Math.round((durationMs ?? 0) / 3000)
+// core + '|' + primary normalized artist + '|' + featured artists (sorted, ',') + '|' + Math.round((durationMs ?? 0) / 3000)
 
-export function dedupeSource(tracks: Track[]): { unique: Track[]; dropped: number };
-export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boolean }): RemoveTarget[];
+export function dedupeSource(tracks: Track[]): { unique: Track[]; unplayable: Track[]; dropped: number };
+export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boolean }): PlaylistEntry[];
+// the extra occurrences (entries to remove), by ascending position
 ```
 
-- **Source**: drop non-`playable` tracks (reported as unmatched with reason `unplayable`), then keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums).
-- **Target hard duplicates** (only when `options.removeDuplicates` is on; default **off**): group entries by `track.id`; keep the lowest `position`; every other occurrence → `RemoveTarget`.
-- **Target soft duplicates** (setting `aggressiveDedupe`, default **off**): additionally group by `isrc` (Spotify) or `softKey`; keep lowest position.
+- **Source**: set non-`playable` tracks aside in `unplayable` (reported as unmatched with reason `unplayable`), then keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums). `dropped` counts the playable duplicates removed.
+- **`softKey` core**: from `parseStrictTitle`, which drops only the neutral suffixes (remaster, radio edit, clean/explicit, …) and featured credits and keeps all other bracketed text, so `(Part 1)`/`(Part 2)`, `(Reprise)` or `(Club Mix)` stay distinct. Featured artists are part of the key. Durations on either side of a bucket edge are not matched, which only misses a duplicate.
+- **Target hard duplicates** (only when `options.removeDuplicates` is on; default **off**): group entries by `track.id`; keep the lowest `position`; every other occurrence is returned. Empty ids never match.
+- **Target soft duplicates** (setting `aggressiveDedupe`, default **off**): additionally group the survivors by `isrc` (Spotify), then by `softKey`; keep lowest position. Both soft passes skip unplayable entries, so one is never kept in place of a playable track. The `softKey` pass also skips entries without a duration.
 - **Spotify removal caveat**: `DELETE /playlists/{id}/items` removes **all** occurrences of a URI. Therefore for each duplicated Spotify track: remove the URI once, then re-insert one copy with `POST /items { uris:[uri], position: <first position> }`. The plan represents this as one `RemoveTarget` plus one `reinsert` entry (see `SyncPlan.reinserts`). Process duplicate groups in ascending first-position order and recompute positions after each removal.
 - **Interrupted reinserts must never lose a track**: outstanding reinserts are persisted in `SyncJob.pendingReinserts` before the first DELETE and restored on resume, retry or cancel (§7.2 "Reinsert safety").
 - **YouTube removal**: by `entryId` (setVideoId / playlistItem id) — removes exactly the extra occurrences.

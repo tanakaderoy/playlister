@@ -240,7 +240,7 @@ export interface PlaylistRowProps {
   - **Body:** the name (`bodyStrong`, 1 line), then the meta line (`footnote`, `textMuted`, numeric): "812 tracks · by tanaka".
   - **Badge:** an optional chip after the name line.
   - **Trailing:** when selected, a `check-circle` 24 in `primary` and a 2 px `primary` border on the row (radius `radii.lg`, `primarySoft` fill). Otherwise a `chevron-right`.
-- **A11y:** `accessibilityRole="radio"` in pickers (`accessibilityState={{ selected }}`), otherwise `button`. Label: "Late Night Jazz, 812 tracks, Spotify".
+- **A11y:** `accessibilityRole="radio"` in pickers (`accessibilityState={{ selected }}`), otherwise `button`. Label: "Late Night Jazz, 812 tracks, Spotify", plus the badge label when there is one.
 
 ## MatchStatusChip (used by TrackRow and MatchReviewRow)
 
