@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dedupeSource, findTargetDuplicates, identityKey, softKey } from './dedupe';
+import {
+  dedupeSource,
+  findTargetDuplicates,
+  identityKey,
+  recordingLookup,
+  softKey,
+} from './dedupe';
 import type { PlaylistEntry, Track } from './model';
 
 function track(id: string, overrides: Partial<Track> = {}): Track {
@@ -21,6 +27,43 @@ const entry = (t: Track, position: number, entryId?: string): PlaylistEntry => (
 });
 
 const positions = (entries: PlaylistEntry[]): number[] => entries.map((e) => e.position);
+
+describe('recordingLookup', () => {
+  const song = track('a', { title: 'Mnike', artists: ['Tyler ICU', 'DJ Maphorisa'], isrc: 'ZA1' });
+  const has = recordingLookup([song]);
+
+  it.each<[string, Partial<Track>]>([
+    ['the ISRC', { isrc: 'ZA1', title: 'Other', durationMs: 1000 }],
+    ['title, artists and length', { isrc: 'ZA2' }],
+    ['a length within 3 s', { isrc: undefined, durationMs: 203_000 }],
+    ['artists in another order', { artists: ['DJ Maphorisa', 'Tyler ICU'], isrc: 'ZA2' }],
+    [
+      'a featured artist named in the title',
+      { title: 'Mnike (feat. DJ Maphorisa)', artists: ['Tyler ICU'], isrc: 'ZA2' },
+    ],
+    [
+      'the format of another service',
+      { provider: 'apple-music', artists: ['Tyler ICU & DJ Maphorisa'], isrc: undefined },
+    ],
+  ])('finds another release by %s', (_, over) => {
+    expect(has({ ...song, id: 'b', ...over })).toBe(true);
+  });
+
+  it.each<[string, Partial<Track>]>([
+    ['a remix', { title: 'Mnike (Club Mix)' }],
+    ['a live version', { title: 'Mnike (Live)' }],
+    ['another length', { durationMs: 203_001 }],
+    ['an unknown length', { durationMs: undefined }],
+    ['another artist', { artists: ['Tyler ICU'] }],
+    ['a cached match without a title', { title: '', artists: ['Unknown Artist'] }],
+  ])('does not mix up %s', (_, over) => {
+    expect(has({ ...song, id: 'b', isrc: undefined, ...over })).toBe(false);
+  });
+
+  it('ignores unplayable tracks', () => {
+    expect(recordingLookup([{ ...song, playable: false }])(song)).toBe(false);
+  });
+});
 
 describe('identityKey', () => {
   it('uses the ISRC when present', () => {
