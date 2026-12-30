@@ -31,6 +31,12 @@ describe('playlist text', () => {
       'Late Night Jazz, 812 tracks, Spotify, Synced',
     );
   });
+
+  it('leaves out an unknown count', () => {
+    expect(playlistMeta(undefined)).toBe('');
+    expect(playlistMeta(undefined, 'by sample')).toBe('by sample');
+    expect(playlistLabel('Mix', undefined, 'appleMusic')).toBe('Mix, Apple Music');
+  });
 });
 
 describe('track text', () => {

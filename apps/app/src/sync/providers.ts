@@ -1,4 +1,5 @@
 import {
+  createAppleMusicProvider,
   createSpotifyProvider,
   defaultSleep,
   type MusicProvider,
@@ -14,6 +15,19 @@ import { config } from '../config';
 import { useConnections } from '../state/connections';
 
 let spotify: SpotifyProvider | undefined;
+let apple: MusicProvider | undefined;
+
+/** No account: Apple playlists are public, and are read through our own functions. */
+function getAppleMusic(): MusicProvider {
+  apple ??= createAppleMusicProvider({
+    fetch: globalThis.fetch.bind(globalThis),
+    apiBaseUrl: config.apiBaseUrl,
+    now: Date.now,
+    sleep: defaultSleep,
+    throttle: new Throttle({ ...THROTTLE_PRESETS.apple, now: Date.now, sleep: defaultSleep }),
+  });
+  return apple;
+}
 
 export function spotifyContext(getAccessToken: () => Promise<string>): ProviderContext {
   return {
@@ -43,6 +57,7 @@ export function getProvider(
   _opts?: { ytBackend?: 'innertube' | 'data-api' },
 ): MusicProvider {
   if (id === 'spotify') return getSpotify();
+  if (id === 'apple-music') return getAppleMusic();
   throw new ProviderError({
     code: 'unsupported',
     provider: id,

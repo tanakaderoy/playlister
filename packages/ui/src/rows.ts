@@ -16,18 +16,24 @@ export function connectedAs(accountLabel: string, method?: keyof typeof METHOD_L
   return `Connected as ${accountLabel}${via}`;
 }
 
-export function playlistMeta(trackCount: number, owner?: string): string {
-  const tracks = `${formatCount(trackCount)} ${trackCount === 1 ? 'track' : 'tracks'}`;
-  return owner ? `${tracks} · ${owner}` : tracks;
+/** An unknown `trackCount` is left out, not shown as 0. */
+export function playlistMeta(trackCount?: number, owner?: string): string {
+  const tracks =
+    trackCount === undefined
+      ? undefined
+      : `${formatCount(trackCount)} ${trackCount === 1 ? 'track' : 'tracks'}`;
+  return [tracks, owner].filter(Boolean).join(' · ');
 }
 
 export function playlistLabel(
   name: string,
-  trackCount: number,
+  trackCount: number | undefined,
   service: ServiceId,
   badge?: string,
 ): string {
-  const label = `${name}, ${playlistMeta(trackCount)}, ${SERVICE_META[service].name}`;
+  const label = [name, playlistMeta(trackCount), SERVICE_META[service].name]
+    .filter(Boolean)
+    .join(', ');
   return badge ? `${label}, ${badge}` : label;
 }
 
