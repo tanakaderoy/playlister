@@ -150,17 +150,33 @@ const DASHED_NEUTRAL = new RegExp(
 );
 const BRACKETED = /\([^()[\]]*\)|\[[^()[\]]*\]/g;
 
+const stripNeutral = (title: string): string =>
+  title.replace(BRACKETED_NEUTRAL, ' ').replace(DASHED_NEUTRAL, '');
+
+// A non-empty title never yields an empty core.
+const toCore = (stripped: string, rawTitle: string): string =>
+  normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
+
 export function parseTitle(rawTitle: string, artists: string[], provider: ProviderId): ParsedTitle {
   const cleaned = provider === 'youtube-music' ? cleanYouTubeTitle(rawTitle, artists) : rawTitle;
   const { title, featured } = extractFeatured(cleaned);
   const tags = findTags(title);
-  const stripped = title
-    .replace(BRACKETED_NEUTRAL, ' ')
-    .replace(DASHED_NEUTRAL, '')
-    .replace(BRACKETED, (segment) => (findTags(segment).size > 0 ? segment : ' '));
-  // A non-empty title never yields an empty core.
-  const core = normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
+  const stripped = stripNeutral(title).replace(BRACKETED, (segment) =>
+    findTags(segment).size > 0 ? segment : ' ',
+  );
+  const core = toCore(stripped, rawTitle);
   return { core, featured, tags };
+}
+
+/** Like `parseTitle`, but the core drops only neutral suffixes and keeps all other bracketed text. */
+export function parseStrictTitle(
+  rawTitle: string,
+  artists: string[],
+  provider: ProviderId,
+): Pick<ParsedTitle, 'core' | 'featured'> {
+  const cleaned = provider === 'youtube-music' ? cleanYouTubeTitle(rawTitle, artists) : rawTitle;
+  const { title, featured } = extractFeatured(cleaned);
+  return { core: toCore(stripNeutral(title), rawTitle), featured };
 }
 
 const ARTIST_SEPARATOR = /,| & | and | x | feat\. | ft\. /i;
