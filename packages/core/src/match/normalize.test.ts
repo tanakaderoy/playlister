@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import type { ProviderId } from '../model';
+import {
+  dice,
+  normalizeArtists,
+  normalizePlaylistName,
+  normalizeText,
+  parseTitle,
+  type VersionTag,
+} from './normalize';
+
+interface Row {
+  input: string;
+  core: string;
+  featured?: string[];
+  tags?: VersionTag[];
+  provider?: ProviderId;
+  artists?: string[];
+}
+
+const yt = 'youtube-music';
+
+const rows: Row[] = [
+  { input: 'Song (feat. X) - 2011 Remaster', core: 'song', featured: ['x'] },
+  { input: 'Song - Live at Wembley', core: 'song live at wembley', tags: ['live'] },
+  { input: 'Song (Remix)', core: 'song remix', tags: ['remix'] },
+  { input: 'Song', core: 'song' },
+  { input: 'Song [Radio Edit]', core: 'song' },
+  { input: 'Song (Edit)', core: 'song edit', tags: ['edit'] },
+  { input: 'Song (Acoustic Version)', core: 'song acoustic version', tags: ['acoustic'] },
+  { input: 'Song - Sped Up', core: 'song sped up', tags: ['sped up'] },
+  { input: 'Song (with A & B)', core: 'song', featured: ['a', 'b'] },
+  { input: 'Song ft. A, B', core: 'song', featured: ['a', 'b'] },
+  { input: 'Song - Remastered 2009', core: 'song' },
+  { input: 'Song (Deluxe Edition)', core: 'song' },
+  { input: 'Song (From "Movie")', core: 'song' },
+  { input: 'Café del Mar', core: 'cafe del mar' },
+  { input: 'Don’t Stop Me Now', core: 'dont stop me now' },
+  { input: 'Rock & Roll', core: 'rock and roll' },
+  {
+    input: 'Rick Astley - Never Gonna Give You Up (Official Music Video)',
+    core: 'never gonna give you up',
+    provider: yt,
+    artists: ['Rick Astley'],
+  },
+  { input: 'Artist - Song (Official Video)', core: 'song', provider: yt, artists: ['Artist'] },
+  { input: 'Song (Lyrics)', core: 'song', provider: yt },
+  { input: 'Song | Official Audio', core: 'song', provider: yt },
+  { input: 'Other - Song', core: 'other song', provider: yt, artists: ['Artist'] },
+  { input: 'Song (Instrumental)', core: 'song instrumental', tags: ['instrumental'] },
+  { input: 'Song (A Cappella)', core: 'song a cappella', tags: ['a cappella'] },
+  { input: 'Song (Acapella)', core: 'song acapella', tags: ['a cappella'] },
+  { input: 'Song (Piano Version)', core: 'song piano version', tags: ['piano version'] },
+  { input: 'Song (Live) [Remastered]', core: 'song live', tags: ['live'] },
+
+  { input: 'Song (Karaoke Version)', core: 'song karaoke version', tags: ['karaoke'] },
+  { input: 'Song - Demo', core: 'song demo', tags: ['demo'] },
+  { input: 'Song [Cover]', core: 'song cover', tags: ['cover'] },
+  {
+    input: 'Song (Slowed + Reverb)',
+    core: 'song slowed and reverb',
+    tags: ['slowed', 'reverb'],
+  },
+  { input: 'Song (Extended Mix)', core: 'song extended mix', tags: ['extended'] },
+  { input: 'Song - Orchestral', core: 'song orchestral', tags: ['orchestral'] },
+  { input: 'Song (MTV Unplugged)', core: 'song mtv unplugged', tags: ['unplugged'] },
+  { input: 'Song - Radio Edit', core: 'song' },
+  { input: 'Song - Single Version', core: 'song' },
+  { input: 'Song (Album Version)', core: 'song' },
+  { input: 'Song - Mono', core: 'song' },
+  { input: 'Song [Stereo]', core: 'song' },
+  { input: 'Song - Deluxe', core: 'song' },
+  { input: 'Song - Bonus Track', core: 'song' },
+  { input: 'Song [Explicit]', core: 'song' },
+  { input: 'Song - Clean', core: 'song' },
+  { input: 'Song (Original Mix)', core: 'song' },
+  { input: 'Song - From "Movie"', core: 'song' },
+  { input: 'Song - From the Movie Soundtrack', core: 'song' },
+  { input: 'Song - Mono - Remastered', core: 'song' },
+  { input: 'Song [ft. A and B]', core: 'song', featured: ['a', 'b'] },
+  { input: 'Song featuring A x B', core: 'song', featured: ['a', 'b'] },
+  { input: 'Song (Part 2)', core: 'song' },
+  { input: 'Alive', core: 'alive' },
+  { input: 'Credit', core: 'credit' },
+  { input: 'Song [HD]', core: 'song', provider: yt },
+  { input: 'Song (M/V)', core: 'song', provider: yt },
+  { input: 'Song (Official Lyric Video) | 4K', core: 'song', provider: yt },
+  { input: 'Song | Part 2', core: 'song part 2', provider: yt },
+  { input: 'Artist – Song', core: 'song', provider: yt, artists: ['Artist'] },
+  { input: 'Artist - Song', core: 'artist song', artists: ['Artist'] },
+];
+
+describe('parseTitle', () => {
+  it.each(rows)('$input', ({ input, core, featured = [], tags = [], provider, artists }) => {
+    expect(parseTitle(input, artists ?? [], provider ?? 'spotify')).toEqual({
+      core,
+      featured,
+      tags: new Set(tags),
+    });
+  });
+});
+
+describe('normalizeText', () => {
+  it.each(rows)('is idempotent for $input', ({ input }) => {
+    const once = normalizeText(input);
+    expect(normalizeText(once)).toBe(once);
+  });
+
+  it.each([
+    ['  Beyoncé  ', 'beyonce'],
+    ['A+B', 'a and b'],
+    ["Rock `n‘ Roll's", 'rock n rolls'],
+    ['!!!', ''],
+  ])('%s', (input, expected) => {
+    expect(normalizeText(input)).toBe(expected);
+  });
+});
+
+describe('normalizeArtists', () => {
+  it.each<[string[], ProviderId, string[]]>([
+    [['Artist - Topic'], yt, ['artist']],
+    [['The Beatles'], 'spotify', ['beatles']],
+    [['A & B', 'A'], 'spotify', ['a', 'b']],
+    [['ArtistVEVO'], yt, ['artist']],
+    [['Artist Official'], yt, ['artist']],
+    [['A, B and C x D feat. E ft. F'], 'spotify', ['a', 'b', 'c', 'd', 'e', 'f']],
+    [['!!!'], 'spotify', []],
+  ])('%j (%s)', (input, provider, expected) => {
+    expect(normalizeArtists(input, provider)).toEqual(expected);
+  });
+});
+
+describe('normalizePlaylistName', () => {
+  it('normalizes like text', () => {
+    expect(normalizePlaylistName('Road  Trip!')).toBe('road trip');
+  });
+});
+
+describe('dice', () => {
+  it('scores shared bigrams', () => {
+    expect(dice('night', 'nacht')).toBeCloseTo(0.25, 2);
+  });
+
+  it.each([
+    ['a', 'a', 1],
+    ['a', 'b', 0],
+    ['a', 'ab', 0],
+    ['', '', 0],
+    ['song', 'song', 1],
+  ])('dice(%j, %j) = %d', (a, b, expected) => {
+    expect(dice(a, b)).toBe(expected);
+  });
+});
