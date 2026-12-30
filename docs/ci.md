@@ -296,7 +296,7 @@ jobs:
       - name: Detect NDK version
         id: ndk
         run: |
-          V=$(grep -oE 'ndkVersion\s*=\s*"[^"]+"' apps/app/android/build.gradle | grep -oE '[0-9][0-9.]+' || true)
+          V=$(grep -oE '^ndkVersion\s*=\s*"[^"]+"' node_modules/react-native/gradle/libs.versions.toml | grep -oE '[0-9][0-9.]+' || true)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           if [[ -n "$V" && -d "$ANDROID_HOME/ndk/$V" ]]; then echo "preinstalled=true" >> "$GITHUB_OUTPUT"; fi
 
@@ -349,6 +349,16 @@ jobs:
           name: ${{ env.APK }}
           path: ${{ env.APK }}
           retention-days: 7
+
+      - name: Remove keystore
+        if: always() # also after a failed or cancelled build
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
+
+      # The android/ cache is saved after the last step and must not include build outputs.
+      - name: Remove build outputs
+        if: always()
+        working-directory: apps/app
+        run: rm -rf android/build android/app/build android/app/.cxx android/.gradle
 ```
 Speed levers used: arm64-only (≈ ¼ of native compile), no lint-vital, Gradle build cache + dependency cache, cached prebuild, cached NDK (otherwise Gradle downloads ~1 GB on each run if the runner image lacks the exact `ndkVersion`), `--no-daemon` (single build per job). `-x lint` is a no-op safety; the config plugin also disables `checkReleaseBuilds`.
 

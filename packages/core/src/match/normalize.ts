@@ -22,6 +22,10 @@ export interface ParsedTitle {
   core: string;
   featured: string[];
   tags: Set<VersionTag>;
+  /** Part, volume and other numbers, as digit strings. */
+  numbers: Set<string>;
+  /** Normalized untagged brackets and subtitles left out of the core; '' if none. */
+  dropped: string;
 }
 
 export function normalizeText(s: string): string {
@@ -92,14 +96,16 @@ const BRACKETED_NOISE = new RegExp(
 );
 const NOISE_WORD = word(NOISE);
 
+/** The `Title` of `Artist - Title` when the left part names one of the artists. */
+function afterArtistPrefix(rawTitle: string, artists: string[]): string | undefined {
+  const [, left, right] = /^(.+?)\s[-–—]\s(.+)$/.exec(rawTitle) ?? [];
+  if (left === undefined) return undefined;
+  const prefix = normalizeText(left);
+  return artists.some((artist) => dice(prefix, normalizeText(artist)) >= 0.8) ? right : undefined;
+}
+
 function cleanYouTubeTitle(rawTitle: string, artists: string[]): string {
-  let title = rawTitle;
-  const [, left, right] = /^(.+?)\s[-–—]\s(.+)$/.exec(title) ?? [];
-  if (left !== undefined && right !== undefined) {
-    const prefix = normalizeText(left);
-    if (artists.some((artist) => dice(prefix, normalizeText(artist)) >= 0.8)) title = right;
-  }
-  title = title.replace(BRACKETED_NOISE, ' ');
+  const title = (afterArtistPrefix(rawTitle, artists) ?? rawTitle).replace(BRACKETED_NOISE, ' ');
   const segments = title.split('|');
   const noiseAt = segments.findIndex((segment, i) => i > 0 && NOISE_WORD.test(segment));
   return noiseAt === -1 ? title : segments.slice(0, noiseAt).join('|');
@@ -138,6 +144,7 @@ const NEUTRAL = [
   'explicit',
   'clean',
   'original mix',
+  '\\d{4} mix',
   'from "[^"]*"',
   'from the [^()\\[\\]]*? soundtrack',
 ].join('|');
@@ -157,15 +164,63 @@ const stripNeutral = (title: string): string =>
 const toCore = (stripped: string, rawTitle: string): string =>
   normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
 
+const PART_WORDS = new Set(['part', 'pt', 'vol', 'volume', 'chapter']);
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+
+/** Every digit word outside brackets; inside them only a number that follows "part" and the like. */
+function findNumbers(title: string): Set<string> {
+  const numbers = new Set<string>();
+  const collect = (segment: string, bracketed: boolean) => {
+    const words = normalizeText(segment).split(' ');
+    words.forEach((current, i) => {
+      const afterPart = PART_WORDS.has(words[i - 1] ?? '');
+      const roman = afterPart ? ROMAN.indexOf(current) + 1 : 0;
+      if (roman > 0) numbers.add(String(roman));
+      else if (/^\d+$/.test(current) && (afterPart || !bracketed)) {
+        numbers.add(String(Number(current)));
+      }
+    });
+  };
+  for (const segment of title.match(BRACKETED) ?? []) collect(segment, true);
+  collect(title.replace(BRACKETED, ' '), false);
+  return numbers;
+}
+
+const TRAILING_SUBTITLE = /^(.*\S)\s+[-–—]\s+(.+)$/;
+
+/** Untagged brackets and, if `subtitles`, trailing " - x" parts with no tag or part number. */
+function dropUntagged(title: string, subtitles: boolean): { kept: string; dropped: string } {
+  const removed: string[] = [];
+  let kept = title.replace(BRACKETED, (segment) => {
+    if (findTags(segment).size > 0) return segment;
+    removed.push(segment);
+    return ' ';
+  });
+  while (subtitles) {
+    const [, head = '', tail = ''] = TRAILING_SUBTITLE.exec(kept.trim()) ?? [];
+    // A closing bracket left over means the dash sits inside a bracketed segment.
+    const insideBrackets = /[)\]]/.test(tail.replace(BRACKETED, ''));
+    const meaningful = findTags(tail).size > 0 || findNumbers(`(${tail})`).size > 0;
+    if (!normalizeText(head) || insideBrackets || meaningful) break;
+    removed.push(tail);
+    kept = head;
+  }
+  // If nothing is left, the core falls back to the raw title, so nothing was really dropped.
+  if (!normalizeText(kept)) return { kept, dropped: '' };
+  return { kept, dropped: removed.map(normalizeText).filter(Boolean).sort().join(' ') };
+}
+
 export function parseTitle(rawTitle: string, artists: string[], provider: ProviderId): ParsedTitle {
   const cleaned = provider === 'youtube-music' ? cleanYouTubeTitle(rawTitle, artists) : rawTitle;
   const { title, featured } = extractFeatured(cleaned);
   const tags = findTags(title);
-  const stripped = stripNeutral(title).replace(BRACKETED, (segment) =>
-    findTags(segment).size > 0 ? segment : ' ',
-  );
-  const core = toCore(stripped, rawTitle);
-  return { core, featured, tags };
+  const neutral = stripNeutral(title);
+  // In a YouTube title that had no artist prefix to remove, the dash may be "Artist - Title".
+  const dashIsSubtitle =
+    provider !== 'youtube-music' || afterArtistPrefix(rawTitle, artists) !== undefined;
+  const { kept, dropped } = dropUntagged(neutral, dashIsSubtitle);
+  const core = toCore(kept, rawTitle);
+  return { core, featured, tags, numbers: findNumbers(neutral), dropped };
 }
 
 /** Like `parseTitle`, but the core drops only neutral suffixes and keeps all other bracketed text. */

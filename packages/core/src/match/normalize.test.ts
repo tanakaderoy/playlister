@@ -5,6 +5,7 @@ import {
   normalizeArtists,
   normalizePlaylistName,
   normalizeText,
+  parseStrictTitle,
   parseTitle,
   type VersionTag,
 } from './normalize';
@@ -87,7 +88,8 @@ const rows: Row[] = [
   { input: 'Song (Official Lyric Video) | 4K', core: 'song', provider: yt },
   { input: 'Song | Part 2', core: 'song part 2', provider: yt },
   { input: 'Artist – Song', core: 'song', provider: yt, artists: ['Artist'] },
-  { input: 'Artist - Song', core: 'artist song', artists: ['Artist'] },
+  // Outside YouTube the dash starts a subtitle, never an artist prefix.
+  { input: 'Artist - Song', core: 'artist', artists: ['Artist'] },
   { input: 'Stay With Me', core: 'stay with me' },
   { input: 'With or Without You', core: 'with or without you' },
   { input: 'Soft Rock', core: 'soft rock' },
@@ -115,7 +117,67 @@ describe('parseTitle', () => {
       core,
       featured,
       tags: new Set(tags),
+      numbers: expect.any(Set),
+      dropped: expect.any(String),
     });
+  });
+
+  it.each([
+    [
+      'Sunflower - Spider-Man: Into the Spider-Verse',
+      'sunflower',
+      'spider man into the spider verse',
+    ],
+    [
+      'Sunflower (Spider-Man: Into the Spider-Verse)',
+      'sunflower',
+      'spider man into the spider verse',
+    ],
+    ['Hello - From the Vault', 'hello', 'from the vault'],
+    ["Love Story (Taylor's Version)", 'love story', 'taylors version'],
+    ['Song - One - Two', 'song', 'one two'],
+    ['Africa - 2019 Mix', 'africa', ''],
+    ['Africa (2019 Mix)', 'africa', ''],
+    ['Song (feat. A) - Remastered 2011', 'song', ''],
+    ['Song - Part 2', 'song part 2', ''],
+    ['Song - Live at Wembley', 'song live at wembley', ''],
+    ['Song (Live - Tokyo)', 'song live tokyo', ''],
+    ['(Untitled)', 'untitled', ''],
+    ['- Intro', 'intro', ''],
+  ])('splits %s into core and dropped text', (input, core, dropped) => {
+    expect(parseTitle(input, [], 'spotify')).toMatchObject({ core, dropped });
+  });
+
+  it.each([
+    ['Coldplay - Yellow', '7clouds', 'coldplay yellow'],
+    ['Coldplay - Yellow (Lyrics)', '7clouds', 'coldplay yellow'],
+    ['Coldplay - Yellow', 'Coldplay', 'yellow'],
+    ['Coldplay - Yellow - From the Vault', 'Coldplay', 'yellow'],
+  ])('keeps the title of the YouTube upload %s by %s', (input, uploader, core) => {
+    expect(parseTitle(input, [uploader], 'youtube-music').core).toBe(core);
+  });
+
+  it('leaves subtitles in the strict core', () => {
+    expect(parseStrictTitle('Hello - From the Vault', [], 'spotify').core).toBe(
+      'hello from the vault',
+    );
+  });
+
+  it.each([
+    ['Exchange Pt. 2', ['2']],
+    ['Song (Part 1)', ['1']],
+    ['Song, Pt. II', ['2']],
+    ['Song [Vol. IV]', ['4']],
+    ['Song Chapter x', ['10']],
+    ['Mambo No. 05', ['5']],
+    ['22', ['22']],
+    ['Song (2019)', []],
+    ['Song - 2011 Remaster', []],
+    ['Song (Remastered 2011)', []],
+    ['Song (feat. 21 Savage)', []],
+    ['I V X', []],
+  ])('reads the numbers of %s', (input, expected) => {
+    expect(parseTitle(input, [], 'spotify').numbers).toEqual(new Set(expected));
   });
 });
 
