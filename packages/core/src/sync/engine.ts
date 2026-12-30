@@ -2,9 +2,10 @@ import { dedupeSource } from '../dedupe';
 import { ProviderError, type SyncErrorInfo, toErrorInfo } from '../errors';
 import { cacheEntryFor, matchFromCache, pickBestMatch, toTrackQuery } from '../match/matcher';
 import type { MatchResult } from '../match/types';
-import type { Playlist, Track } from '../model';
+import type { Playlist, PlaylistEntry, Track } from '../model';
 import type { MusicProvider } from '../providers/types';
 import { createHistoryRepo, createJobsRepo, createLinksRepo } from '../storage/repos';
+import { defaultSleep } from '../util/throttle';
 import { nextPacificMidnight, pacificDay } from '../util/time';
 import { findExistingTarget, isRunnable, isSourcePlaylist, restartFromTargetRead } from './job';
 import { buildSyncPlan, needsReviewCount } from './plan';
@@ -18,6 +19,8 @@ const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
 /** Longer waits are not slept through inside a provider. */
 const MAX_INLINE_WAIT_MS = 60_000;
+/** How long after a write a read may still show the playlist as it was before. */
+const SETTLE_MS = 5000;
 const NOT_ALLOWLISTED =
   "Your Spotify account isn't on this app's allowlist (Spotify Personal tier allows 5 users)";
 
@@ -28,6 +31,22 @@ interface StepContext {
   source: MusicProvider;
   target: MusicProvider;
   signal: AbortSignal;
+}
+
+const pause = (deps: EngineDeps, ms: number, signal?: AbortSignal) =>
+  (deps.sleep ?? defaultSleep)(ms, signal);
+
+/** Waits until reads can be expected to show the last write. */
+async function settle(job: SyncJob, deps: EngineDeps, signal?: AbortSignal): Promise<void> {
+  if (job.lastWriteAt === undefined) return;
+  // Capped, so that a clock that was set back cannot stall the job.
+  const left = Math.min(SETTLE_MS, job.lastWriteAt + SETTLE_MS - deps.now());
+  if (left > 0) await pause(deps, left, signal);
+}
+
+/** The phases whose steps write, so a step that threw there may have written. */
+function mayHaveWritten(job: SyncJob, now: number): SyncJob {
+  return job.phase === 'removing' || job.phase === 'adding' ? { ...job, lastWriteAt: now } : job;
 }
 
 /** `getPlaylist` that answers null for a playlist that no longer exists. */
@@ -141,9 +160,10 @@ async function readSource({ job, source, signal }: StepContext): Promise<void> {
   job.phase = job.target.playlistId ? 'reading_target' : 'matching';
 }
 
-async function readTarget({ job, target, signal }: StepContext): Promise<void> {
+async function readTarget({ job, deps, target, signal }: StepContext): Promise<void> {
   const { playlistId } = job.target;
   if (!playlistId) throw new Error('reading_target without a target playlist');
+  if (job.targetCursor === null) await settle(job, deps, signal);
   job.stats.requests += 1;
   const page = await target.getEntries(playlistId, job.targetCursor, signal);
   job.targetEntries = job.targetEntries.concat(page.items);
@@ -297,7 +317,9 @@ async function write(
     }
   }
   job.stats.requests += 1;
+  // A call that throws is recorded by `handleError`.
   await call();
+  job.lastWriteAt = deps.now();
   if (metered) job.quota = { day, unitsUsed: unitsUsed + cost };
   job.consecutiveBackendFailures = 0;
   return true;
@@ -363,11 +385,12 @@ async function upsertLink({ job, deps }: StepContext, extra?: { lastSyncedAt: nu
 
 /** Creates the target playlist, unless an earlier attempt already did. */
 async function createTarget(ctx: StepContext): Promise<void> {
-  const { job, target, signal } = ctx;
+  const { job, deps, target, signal } = ctx;
   const { name, sameNameIds = [] } = job.target;
   const plan = planOf(job);
 
   // The guard: a create whose reply never arrived, or was never saved, must not be repeated.
+  await settle(job, deps, signal);
   job.stats.requests += 1;
   const [existing] = (await target.findPlaylistsByName(name, signal))
     .filter(
@@ -402,15 +425,23 @@ async function createTarget(ctx: StepContext): Promise<void> {
   await upsertLink(ctx);
 }
 
+/** Entries read before the removals still include them; a later read no longer does. */
+function sizeAfterRemovals(entries: PlaylistEntry[], toRemove: SyncPlan['toRemove']): number {
+  const gone = new Set(toRemove.map((r) => r.entryId));
+  const removed = entries.filter((e) => e.entryId && gone.has(e.entryId)).length;
+  // From the positions, because items the provider had to skip still take up a place.
+  return entries.reduce((max, e) => Math.max(max, e.position + 1), 0) - removed;
+}
+
 /** Creates the playlist or appends one batch. */
 async function addBatch(ctx: StepContext): Promise<void> {
   const { job, target, signal } = ctx;
-  const { toAdd } = planOf(job);
+  const { toAdd, toRemove } = planOf(job);
 
   if (
     job.addCursor === 0 &&
     job.target.provider === 'youtube-music' &&
-    job.targetEntries.length + toAdd.length > YT_MAX_TRACKS
+    sizeAfterRemovals(job.targetEntries, toRemove) + toAdd.length > YT_MAX_TRACKS
   ) {
     throw new ProviderError({
       code: 'invalid_input',
@@ -440,6 +471,7 @@ async function addBatch(ctx: StepContext): Promise<void> {
     next.phase = 'verifying';
     next.targetCursor = null;
     next.targetEntries = [];
+    if (!next.verifyRetried) next.verifyReread = false;
   }
 }
 
@@ -447,6 +479,11 @@ async function addBatch(ctx: StepContext): Promise<void> {
 async function verifyPage(ctx: StepContext): Promise<void> {
   const { job, deps, target, signal } = ctx;
   const plan = planOf(job);
+  if (job.targetCursor === null) {
+    // The second read waits in full: the first one may have been too early.
+    if (job.verifyReread && !job.verifyRetried) await pause(deps, SETTLE_MS, signal);
+    else await settle(job, deps, signal);
+  }
   job.stats.requests += 1;
   const page = await target.getEntries(playlistIdOf(job), job.targetCursor, signal);
   job.targetEntries = job.targetEntries.concat(page.items);
@@ -456,6 +493,11 @@ async function verifyPage(ctx: StepContext): Promise<void> {
   const present = new Set(job.targetEntries.map((e) => e.track.id));
   const missing = plan.toAdd.filter((id) => !present.has(id));
   if (missing.length > 0 && !job.verifyRetried) {
+    if (!job.verifyReread) {
+      job.verifyReread = true;
+      job.targetEntries = [];
+      return;
+    }
     job.plan = { ...plan, toAdd: missing };
     job.addCursor = 0;
     job.verifyRetried = true;
@@ -544,14 +586,37 @@ async function onBackendFailure(
   return { ...next, phase: 'needs_auth', resumePhase: job.phase, error };
 }
 
-/** The target playlist is gone: resolve it again, once. */
+/**
+ * A call said the target playlist is gone. Only if `getPlaylist` agrees is it resolved again, once;
+ * otherwise nothing is forgotten, so that a retry can restore what is missing.
+ */
 async function onTargetGone(
   job: SyncJob,
   error: SyncErrorInfo,
   deps: EngineDeps,
+  signal?: AbortSignal,
 ): Promise<SyncJob> {
-  if (job.notFoundRestarted) {
-    return { ...job, updatedAt: error.at, phase: 'failed', resumePhase: job.phase, error };
+  const failed: SyncJob = {
+    ...job,
+    updatedAt: error.at,
+    phase: 'failed',
+    resumePhase: job.phase,
+    error,
+  };
+  if (job.notFoundRestarted) return failed;
+  const { playlistId } = job.target;
+  if (playlistId) {
+    try {
+      // A playlist that was just created may not be visible yet either.
+      await settle(job, deps, signal);
+      const target = deps.getProvider(job.target.provider, { ytBackend: job.ytBackend });
+      await target.getPlaylist({ provider: target.id, id: playlistId }, signal);
+      return failed;
+    } catch (e) {
+      if (!(e instanceof ProviderError && e.code === 'not_found')) {
+        return handleError(job, e, deps, signal);
+      }
+    }
   }
   if (job.linkId) await createLinksRepo(deps.store).remove(job.linkId);
   if (job.cancelRequested) return finish(job, 'cancelled', deps);
@@ -575,6 +640,7 @@ async function onTargetGone(
     removeCursor: 0,
     reinsertCursor: 0,
     addCursor: 0,
+    verifyReread: false,
   };
 }
 
@@ -590,13 +656,15 @@ const TARGET_PHASES: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
 
 /** Turns what a step threw into the job's next state. */
 export async function handleError(
-  job: SyncJob,
+  failedJob: SyncJob,
   err: unknown,
   deps: EngineDeps,
   signal?: AbortSignal,
 ): Promise<SyncJob> {
   const now = deps.now();
-  if (signal?.aborted || isAbortError(err)) return paused(job, now);
+  const stopped = mayHaveWritten(failedJob, now);
+  if (signal?.aborted || isAbortError(err)) return paused(stopped, now);
+  const job = stopped;
 
   const stop = (phase: SyncPhase, error: SyncErrorInfo, resumeAt?: number): SyncJob => ({
     ...job,
@@ -636,7 +704,7 @@ export async function handleError(
       return stop(code === 'cookie_invalid' ? 'needs_auth' : 'failed', error);
     case 'not_found':
       if (provider === job.target.provider && TARGET_PHASES.has(job.phase)) {
-        return onTargetGone(job, error, deps);
+        return onTargetGone(job, error, deps, signal);
       }
       return stop('failed', error);
     case 'forbidden':
@@ -661,7 +729,7 @@ export async function handleError(
 
 /** Stops an active job until it is resumed. Other jobs are returned unchanged. */
 export function pauseJob(job: SyncJob, now: number): SyncJob {
-  return isRunnable(job) ? paused(job, now) : job;
+  return isRunnable(job) ? paused(mayHaveWritten(job, now), now) : job;
 }
 
 const STOPPED: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
@@ -687,29 +755,32 @@ export function resumeJob(job: SyncJob, now: number, opts: { afterRestart: boole
     resumeAt: undefined,
     error: undefined,
     notFoundRestarted: job.phase === 'failed' ? undefined : job.notFoundRestarted,
+    consecutiveBackendFailures: 0,
   };
-  // D25: the write that was under way may have been applied.
-  return phase === 'removing' || phase === 'adding' ? rereadTarget(next) : next;
+  if (phase !== 'removing' && phase !== 'adding') return next;
+  // D25: the write that was under way may have been applied, even if the app died before recording it.
+  return rereadTarget({ ...next, lastWriteAt: now });
 }
 
 /**
  * Cancels and stores the job. If tracks may be missing from the target (D24), the returned job is
- * not cancelled yet: keep running it, and it restores them and then becomes `cancelled`.
+ * not cancelled yet: keep running it, and it restores them and then becomes `cancelled`. Cancelling
+ * that job again gives up on them.
  */
 export async function cancelJob(job: SyncJob, deps: EngineDeps): Promise<SyncJob> {
   if (job.phase === 'completed' || job.phase === 'cancelled') return job;
-  const removing = job.phase === 'removing' || job.resumePhase === 'removing';
-  const restore =
-    !job.cancelRequested && !!job.pendingReinserts?.length && (removing || !!job.rebuildPlan);
-  const next = restore
-    ? restartFromTargetRead({
-        ...job,
-        updatedAt: deps.now(),
-        cancelRequested: true,
-        error: undefined,
-        resumeAt: undefined,
-      })
-    : await finish(job, 'cancelled', deps);
+  const now = deps.now();
+  const next =
+    !job.cancelRequested && job.pendingReinserts?.length
+      ? restartFromTargetRead({
+          // An active job may be cancelled while, or just after, it wrote.
+          ...mayHaveWritten(job, now),
+          updatedAt: now,
+          cancelRequested: true,
+          error: undefined,
+          resumeAt: undefined,
+        })
+      : await finish(job, 'cancelled', deps);
   await createJobsRepo(deps.store).save(next);
   return next;
 }

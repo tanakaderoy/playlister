@@ -33,6 +33,8 @@ export interface FakeProviderOptions {
   removeSemantics?: 'occurrence' | 'all-occurrences';
   /** Throw `error` on the next `times` calls of `method`. */
   failures?: FakeFailure[];
+  /** Reads show the playlists as they were `lagMs()` ago, like a service that lags behind writes. */
+  staleReads?: { now: () => number; lagMs: () => number };
 }
 
 interface Item {
@@ -61,6 +63,9 @@ export class FakeProvider implements MusicProvider {
   private readonly pageSize: number;
   private readonly removeSemantics: 'occurrence' | 'all-occurrences';
   private readonly failures: Array<FakeFailure & { skip: number }>;
+  private readonly staleReads: FakeProviderOptions['staleReads'];
+  /** The playlists as they were before each write. */
+  private readonly past: Array<{ until: number; playlists: Map<string, Stored> }> = [];
   private entryCounter = 0;
   private playlistCounter = 0;
 
@@ -77,6 +82,7 @@ export class FakeProvider implements MusicProvider {
       isrcSearch: false,
       ...opts.capabilities,
     };
+    this.staleReads = opts.staleReads;
     this.pageSize = opts.pageSize ?? 100;
     this.removeSemantics = opts.removeSemantics ?? 'occurrence';
     this.failures = (opts.failures ?? []).map((f) => ({ ...f, skip: f.skip ?? 0 }));
@@ -96,7 +102,11 @@ export class FakeProvider implements MusicProvider {
 
   /** Test helper. */
   entriesOf(playlistId: string): PlaylistEntry[] {
-    return this.stored(playlistId).items.map((item, position) => ({
+    return this.entries(this.stored(playlistId));
+  }
+
+  private entries({ items }: Stored): PlaylistEntry[] {
+    return items.map((item, position) => ({
       track: copyTrack(item.track),
       position,
       entryId: item.entryId,
@@ -106,7 +116,7 @@ export class FakeProvider implements MusicProvider {
   async listPlaylists(cursor: string | null, signal?: AbortSignal): Promise<Page<Playlist>> {
     return this.call('listPlaylists', [cursor, signal], signal, () =>
       this.page(
-        [...this.playlists.values()].map((stored) => this.meta(stored)),
+        [...this.visible().values()].map((stored) => this.meta(stored)),
         cursor,
       ),
     );
@@ -114,8 +124,9 @@ export class FakeProvider implements MusicProvider {
 
   async getPlaylist(ref: PlaylistRef, signal?: AbortSignal): Promise<Playlist> {
     return this.call('getPlaylist', [ref, signal], signal, () => {
-      if ('id' in ref) return this.meta(this.stored(ref.id));
-      const found = [...this.playlists.values()].find((s) => s.playlist.url === ref.url);
+      const playlists = this.visible();
+      if ('id' in ref) return this.meta(this.stored(ref.id, playlists));
+      const found = [...playlists.values()].find((s) => s.playlist.url === ref.url);
       if (!found) throw this.error('not_found', 'not found');
       return this.meta(found);
     });
@@ -127,14 +138,14 @@ export class FakeProvider implements MusicProvider {
     signal?: AbortSignal,
   ): Promise<Page<PlaylistEntry>> {
     return this.call('getEntries', [playlistId, cursor, signal], signal, () =>
-      this.page(this.entriesOf(playlistId), cursor),
+      this.page(this.entries(this.stored(playlistId, this.visible())), cursor),
     );
   }
 
   async findPlaylistsByName(name: string, signal?: AbortSignal): Promise<Playlist[]> {
     return this.call('findPlaylistsByName', [name, signal], signal, () => {
       const wanted = normalizePlaylistName(name);
-      return [...this.playlists.values()]
+      return [...this.visible().values()]
         .filter((s) => s.playlist.isOwned && normalizePlaylistName(s.playlist.name) === wanted)
         .map((s) => this.meta(s));
     });
@@ -158,6 +169,7 @@ export class FakeProvider implements MusicProvider {
         },
         items: ids.map((trackId) => this.newItem(this.trackFor(trackId))),
       };
+      this.remember();
       this.playlists.set(id, stored);
       return this.meta(stored);
     });
@@ -174,6 +186,7 @@ export class FakeProvider implements MusicProvider {
       this.requireBatch(trackIds.length, this.capabilities.maxAddBatch);
       const { items } = this.stored(playlistId);
       const added = trackIds.map((trackId) => this.newItem(this.trackFor(trackId)));
+      this.remember();
       items.splice(opts?.position ?? items.length, 0, ...added);
       return {};
     });
@@ -187,6 +200,7 @@ export class FakeProvider implements MusicProvider {
     return this.call('removeEntries', [playlistId, [...entries], signal], signal, () => {
       this.require(this.capabilities.canRemove);
       this.requireBatch(entries.length, this.capabilities.maxRemoveBatch);
+      this.remember();
       const stored = this.stored(playlistId);
       if (this.removeSemantics === 'all-occurrences') {
         const gone = new Set(entries.map((e) => e.trackId));
@@ -259,8 +273,23 @@ export class FakeProvider implements MusicProvider {
     if (size > max) throw this.error('invalid_input', `batch of ${size} exceeds ${max}`);
   }
 
-  private stored(playlistId: string): Stored {
-    const stored = this.playlists.get(playlistId);
+  private remember(): void {
+    if (!this.staleReads) return;
+    const copy = [...this.playlists].map(
+      ([id, { playlist, items }]) => [id, { playlist, items: [...items] }] as [string, Stored],
+    );
+    this.past.push({ until: this.staleReads.now(), playlists: new Map(copy) });
+  }
+
+  /** What a read sees. */
+  private visible(): Map<string, Stored> {
+    if (!this.staleReads) return this.playlists;
+    const at = this.staleReads.now() - this.staleReads.lagMs();
+    return this.past.find((p) => p.until > at)?.playlists ?? this.playlists;
+  }
+
+  private stored(playlistId: string, playlists = this.playlists): Stored {
+    const stored = playlists.get(playlistId);
     if (!stored) throw this.error('not_found', 'not found');
     return stored;
   }

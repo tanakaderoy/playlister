@@ -69,6 +69,10 @@ function setup(cfg: Setup) {
     store,
     matchCache: createMatchCacheStore(store),
     now: () => clock.now,
+    sleep: async (ms, signal) => {
+      signal?.throwIfAborted();
+      clock.now += ms;
+    },
     canSwitchToDataApi: async () => false,
     onEvent: (e) => events.push(e),
   };
@@ -148,7 +152,7 @@ describe('full runs', () => {
       { jobId: 'job', linkId: job.linkId, outcome: 'completed', created: true },
     ]);
     expect(await createLinksRepo(deps.store).list()).toMatchObject([
-      { id: job.linkId, lastSyncedAt: NOW, lastJobId: 'job' },
+      { id: job.linkId, lastSyncedAt: NOW + 5000, lastJobId: 'job' },
     ]);
     expect(events).toEqual([{ type: 'job_finished', jobId: 'job', outcome: 'completed' }]);
   });
@@ -360,6 +364,90 @@ describe('interrupted writes', () => {
   });
 });
 
+describe('reads that lag behind writes', () => {
+  /** Every read is this far behind. */
+  const lagging = (failures: FakeProviderOptions['failures'] = []) => {
+    const clock = { now: NOW };
+    const cfg = newTarget({
+      targetOpts: {
+        capabilities: { maxAddBatch: 2 },
+        failures,
+        staleReads: { now: () => clock.now, lagMs: () => 4999 },
+      },
+    });
+    const waits: number[] = [];
+    const deps: EngineDeps = {
+      ...cfg.deps,
+      now: () => clock.now,
+      sleep: async (ms) => {
+        waits.push(ms);
+        clock.now += ms;
+      },
+    };
+    const added = (job: SyncJob) => {
+      clock.now += 10_000;
+      return idsOf(cfg.target, job.target.playlistId!);
+    };
+    return { ...cfg, deps, clock, waits, added };
+  };
+
+  it('lets the last add settle before verifying', async () => {
+    const { deps, waits, added } = lagging();
+    const job = await run(newJob(), deps);
+    expect(job).toMatchObject({ phase: 'completed' });
+    expect(job.verifyRetried).toBeUndefined();
+    expect(waits).toEqual([5000]);
+    expect(added(job)).toEqual(EXPECTED);
+  });
+
+  it.each(['addTracks', 'createPlaylist'] as const)(
+    'lets a failed %s settle before reading',
+    async (method) => {
+      const error = providerError('timeout');
+      const { deps, added, target } = lagging([{ method, times: 1, when: 'after', error }]);
+      const stopped = await run(newJob(), deps);
+      expect(stopped.lastWriteAt).toBeDefined();
+
+      const done = await run(resumeJob(stopped, deps.now(), { afterRestart: false }), deps);
+
+      expect(added(done)).toEqual(EXPECTED);
+      expect(await playlistsNamed(target)).toHaveLength(1);
+    },
+  );
+
+  it('pauses when aborted during the wait', async () => {
+    const { deps } = lagging();
+    const controller = new AbortController();
+    const job = await run(
+      newJob(),
+      {
+        ...deps,
+        sleep: async () => {
+          controller.abort();
+          throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+        },
+      },
+      controller.signal,
+    );
+    expect(job).toMatchObject({ phase: 'paused', resumePhase: 'verifying' });
+    expect(job.error).toBeUndefined();
+  });
+
+  it('reads twice before adding a missing track again', async () => {
+    const { deps, target } = newTarget(smallBatches());
+    const read = target.getEntries.bind(target);
+    vi.spyOn(target, 'getEntries').mockImplementationOnce(async (...args) => ({
+      ...(await read(...args)),
+      items: [],
+    }));
+    const done = await run(newJob(), deps);
+
+    expect(done).toMatchObject({ phase: 'completed', verifyReread: true });
+    expect(done.verifyRetried).toBeUndefined();
+    expect(idsOf(target, done.target.playlistId!)).toEqual(EXPECTED);
+  });
+});
+
 describe('create new next to a same-name playlist (D17)', () => {
   const chosen = { resolvedBy: 'user' } as const;
   const old = [extra('spotify', 1), extra('spotify', 1)];
@@ -512,6 +600,20 @@ describe('error reactions', () => {
     expect(getJobProgress(job).runState).toBe('pausedOffline');
   });
 
+  it('counts the YouTube playlist as it is after the removals', async () => {
+    const big = range(4998).map((i) => extra('youtube-music', i));
+    const { deps, target } = setup({
+      provider: 'youtube-music',
+      source: sources(2),
+      catalog: catalog(2, 'youtube-music'),
+      existing: [...big, big[0]!, big[1]!],
+    });
+    const job = await run(ytJob({}, { removeDuplicates: true }), deps);
+
+    expect(job.phase).toBe('completed');
+    expect(idsOf(target, 'tgt')).toHaveLength(5000);
+  });
+
   it('refuses a YouTube playlist above 5,000 tracks', async () => {
     const big = range(4999).map((i) => extra('youtube-music', i));
     const { deps, target } = setup({
@@ -561,6 +663,53 @@ describe('deleted target', () => {
 
     const done = await run(resume(job), deps);
     expect(done.phase).toBe('completed');
+  });
+});
+
+describe('not_found while the playlist is still there', () => {
+  it('keeps the pending reinsert, and a retry restores the track', async () => {
+    const all = catalog(1);
+    const lone = extra('spotify', 0);
+    const error = providerError('not_found');
+    const { deps, target } = setup({
+      source: sources(1),
+      catalog: all,
+      existing: [lone, lone],
+      targetOpts: {
+        removeSemantics: 'all-occurrences',
+        playlists: [{ playlist: playlist('spotify', 'tgt'), entries: [lone, lone] }],
+        failures: [{ method: 'addTracks', times: 1, error }],
+      },
+    });
+    const failed = await run(newJob({}, { removeDuplicates: true }), deps);
+
+    expect(failed).toMatchObject({
+      phase: 'failed',
+      resumePhase: 'removing',
+      error: { code: 'not_found' },
+      target: { playlistId: 'tgt' },
+      pendingReinserts: [{ trackId: 'x0', position: 0 }],
+    });
+    expect(failed.linkId).toBeDefined();
+    expect(failed.notFoundRestarted).toBeUndefined();
+
+    const done = await run(resume(failed), deps);
+
+    expect(done.phase).toBe('completed');
+    expect(idsOf(target, 'tgt')).toEqual(['x0', 't0']);
+  });
+
+  it('handles a failing confirmation as its own error', async () => {
+    const { deps } = newTarget(
+      smallBatches([
+        { method: 'addTracks', times: 1, error: providerError('not_found') },
+        { method: 'getPlaylist', times: 1, error: providerError('network') },
+      ]),
+    );
+    const job = await run(newJob(), deps);
+    expect(job).toMatchObject({ phase: 'paused', resumePhase: 'adding' });
+    expect(job.error?.code).toBe('network');
+    expect(job.linkId).toBeDefined();
   });
 });
 
@@ -648,6 +797,27 @@ describe('pause, resume and cancel', () => {
     }
   });
 
+  it('restores before cancelling whenever reinserts are pending, also in review', async () => {
+    const { deps, target, job } = reinsertRun();
+    const planned = await stepUntil(job, deps, (j) => j.phase === 'removing');
+    const stored: SyncJob = { ...planned.after, phase: 'awaiting_review' };
+    const cancelling = await cancelJob(stored, deps);
+    expect(cancelling).toMatchObject({ phase: 'reading_target', cancelRequested: true });
+    expect((await run(cancelling, deps)).phase).toBe('cancelled');
+    expect(idsOf(target, 'tgt')).toEqual(['t0', 'x0', 't1', 'x0']);
+    expect(callsTo(target, 'removeEntries')).toHaveLength(0);
+  });
+
+  it('forgets earlier backend failures on resume', () => {
+    const stopped: SyncJob = {
+      ...newJob(),
+      phase: 'needs_auth',
+      resumePhase: 'matching',
+      consecutiveBackendFailures: 2,
+    };
+    expect(resume(stopped).consecutiveBackendFailures).toBe(0);
+  });
+
   it('cancels at once when nothing can be missing', async () => {
     const { deps, events } = newTarget();
     const job = await cancelJob(newJob(), deps);
@@ -710,6 +880,7 @@ const CODES: SyncErrorCode[] = [
   'auth_expired',
   'forbidden',
   'unknown',
+  'not_found',
 ];
 
 const METHODS = [
@@ -722,24 +893,30 @@ const METHODS = [
   'searchBatch',
 ] as const;
 
-async function runScenario(seed: number, faults: Fault[], cancel: boolean) {
+async function runScenario(seed: number, faults: Fault[], cancel: boolean, stale: boolean) {
   const s = scenario(seed);
-  const { source, target, store, deps } = setup({
+  const lag = random(seed + 3000);
+  const time = { now: () => NOW };
+  const { source, target, store, deps, clock } = setup({
     source: s.wanted.map((i) => track('apple-music', `a${i}`, i)),
     catalog: catalog(8),
     targetOpts: {
       capabilities: { maxAddBatch: s.maxAddBatch, maxRemoveBatch: s.maxRemoveBatch },
       pageSize: s.pageSize,
       removeSemantics: 'all-occurrences',
+      staleReads: stale ? { now: () => time.now(), lagMs: () => lag(5000) } : undefined,
       playlists:
         s.kind === 'new' ? [] : [{ playlist: playlist('spotify', 'tgt'), entries: s.existing }],
     },
   });
+  time.now = () => clock.now;
   let controller = new AbortController();
   let dead = false;
   const counts = { call: 0, write: 0 };
 
-  async function intercept<T>(of: Fault['of'], run: () => Promise<T>): Promise<T> {
+  async function intercept<T>(of: Fault['of'], run: () => Promise<T>, method?: string): Promise<T> {
+    // Time passes between calls.
+    clock.now += 10;
     const n = counts[of]++;
     const fault = faults.find((f) => f.of === of && f.at === n);
     if (dead) throw new Error('dead');
@@ -753,19 +930,23 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean) {
       controller.abort();
       throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
     }
-    throw providerError(fault.code);
+    // Only where "gone" is a possible answer: a create or a name search cannot say that.
+    const gone = method === 'createPlaylist' || method === 'findPlaylistsByName';
+    throw providerError(gone && fault.code === 'not_found' ? 'unknown' : fault.code);
   }
 
   for (const fake of [source, target]) {
     for (const method of METHODS) {
       const original = (fake[method] as (...args: unknown[]) => Promise<unknown>).bind(fake);
       Object.assign(fake, {
-        [method]: (...args: unknown[]) => intercept('call', () => original(...args)),
+        [method]: (...args: unknown[]) => intercept('call', () => original(...args), method),
       });
     }
   }
   const set = store.set.bind(store);
   store.set = (key, value) => intercept('write', () => set(key, value));
+  const sleep = deps.sleep!;
+  deps.sleep = (ms, signal) => intercept('call', () => sleep(ms, signal));
 
   const initial = newJob(s.kind === 'new-beside' ? { resolvedBy: 'user' } : {}, {
     removeDuplicates: s.removeDuplicates,
@@ -780,7 +961,7 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean) {
         if (cancel && !cancelled) {
           job = await cancelJob(job, deps);
           cancelled = true;
-        } else job = resume(job, true);
+        } else job = resumeJob(job, clock.now, { afterRestart: true });
       }
       job = await run(job, deps, controller.signal);
     } catch (e) {
@@ -794,6 +975,7 @@ async function runScenario(seed: number, faults: Fault[], cancel: boolean) {
   const total = { ...counts };
   faults = [];
   dead = false;
+  clock.now += 60_000;
   return { s, job, target, counts: total };
 }
 
@@ -826,21 +1008,21 @@ async function check({ s, job, target }: Awaited<ReturnType<typeof runScenario>>
   }
 }
 
-async function attempt(seed: number, faults: Fault[], cancel = false) {
+async function attempt(seed: number, faults: Fault[], cancel: boolean, stale: boolean) {
   try {
-    await check(await runScenario(seed, faults, cancel));
+    await check(await runScenario(seed, faults, cancel, stale));
   } catch (e) {
-    const detail = JSON.stringify({ seed, cancel, faults, scenario: scenario(seed).kind });
+    const detail = JSON.stringify({ seed, cancel, stale, faults, scenario: scenario(seed).kind });
     throw new Error(`failed with ${detail}`, { cause: e });
   }
 }
 
-describe('randomized interruptions', () => {
+describe.each([false, true])('randomized interruptions (stale reads: %s)', (stale) => {
   const SEEDS = range(60);
 
   it.each(SEEDS)('one interruption at every point (seed %i)', async (seed) => {
     const rand = random(seed + 1000);
-    const clean = await runScenario(seed, [], false);
+    const clean = await runScenario(seed, [], false, stale);
     await check(clean);
     for (const of of ['call', 'write'] as const) {
       for (let at = 0; at < clean.counts[of]; at++) {
@@ -849,7 +1031,7 @@ describe('randomized interruptions', () => {
           const hows = of === 'call' ? (['error', 'abort', 'kill'] as const) : (['kill'] as const);
           for (const how of hows) {
             const fault: Fault = { of, at, when, how, code: CODES[rand(CODES.length)]! };
-            await attempt(seed, [fault], rand(4) === 0);
+            await attempt(seed, [fault], rand(4) === 0, stale);
           }
         }
       }
@@ -858,7 +1040,7 @@ describe('randomized interruptions', () => {
 
   it.each(SEEDS)('several interruptions (seed %i)', async (seed) => {
     const rand = random(seed + 2000);
-    const { counts } = await runScenario(seed, [], false);
+    const { counts } = await runScenario(seed, [], false, stale);
     for (const _ of range(60)) {
       const faults: Fault[] = range(2 + rand(3)).map(() => ({
         of: 'call',
@@ -868,7 +1050,7 @@ describe('randomized interruptions', () => {
         how: (['error', 'abort', 'kill'] as const)[rand(3)]!,
         code: CODES[rand(CODES.length)]!,
       }));
-      await attempt(seed, faults, rand(4) === 0);
+      await attempt(seed, faults, rand(4) === 0, stale);
     }
   });
 });

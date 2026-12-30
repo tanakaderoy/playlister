@@ -421,6 +421,10 @@ export interface SyncJob {
   /** Cancelled mid-removal: restore missing tracks, then become 'cancelled'. */
   cancelRequested?: boolean;
   addCursor: number;                     // index into plan.toAdd
+  /** Last write attempt, successful or not. Reads wait until 5 s after it. */
+  lastWriteAt?: number;
+  /** verifying found tracks missing and is reading the target a second time. */
+  verifyReread?: boolean;
 
   resumeAt?: number;                     // for waiting_quota
   quota?: { day: string; unitsUsed: number }; // data-api only; day = YYYY-MM-DD in America/Los_Angeles
@@ -476,17 +480,21 @@ Phase details (each `step()` = one bounded network batch, then persist):
 | `planning` | pure `buildSyncPlan` | review or `removing` |
 | `removing` | ≤ `maxRemoveBatch` from `toRemove`, then Spotify `reinserts` one per step | cursors at end |
 | `adding` | if `target.create`: `createPlaylist({ name, initialTrackIds: first batch on InnerTube })`, persist `playlistId` + link **immediately**; then `addTracks` ≤ `maxAddBatch` | `addCursor === toAdd.length` |
-| `verifying` | re-read target (all pages) and compute missing = `toAdd` − present; if non-empty and this is the first verify, set `toAdd = missing`, `addCursor = 0`, go back to `adding` once | `completed` |
+| `verifying` | re-read target (one page per step) and compute missing = `toAdd` − present; if non-empty, wait 5 s and read it all once more; if still non-empty and this is the first retry, set `toAdd = missing`, `addCursor = 0`, go back to `adding` once | `completed` |
 
 Idempotency guards:
 - Before `createPlaylist`, call `findPlaylistsByName` again; if one now exists that is not in `target.sameNameIds`, use it (protects against crash after create but before persist). Playlists that had the name before the job started are left alone, because the user chose a new playlist.
 - On every resume into `adding`/`removing`, also after a plain pause (it can cut off a request the service already applied), re-run `reading_target` first and rebuild the plan from the stored matches. If the playlist isn't created yet, the create guard does this job instead.
 
+Reads after writes: a service may still show the old state for a moment. `lastWriteAt` is set on every write attempt, also one that failed or was aborted, and on resume into `adding`/`removing` (the app may have died before recording it). The first page of `reading_target` and `verifying`, the create guard's name lookup and the `not_found` confirmation wait until 5 s after it, with an abortable sleep.
+
+`not_found` on the target: confirm with `getPlaylist` first. Only if that also says `not_found` is the target resolved again (§9). If the playlist is there, the job is `failed` with the original error and keeps `target`, `linkId` and `pendingReinserts`, so a retry re-reads the target and restores what is missing.
+
 Reinsert safety (Spotify): removing one duplicate deletes every occurrence of a track, so an interruption before the reinsert could lose it.
 - When a plan is stored, set `pendingReinserts = plan.reinserts`. `runJob` persists this before any DELETE. Drop each entry only after its reinsert succeeds.
 - `restartFromTargetRead` keeps `pendingReinserts`. The rebuilt plan reinserts every pending track that is missing from the freshly read target, whether or not it is in the source playlist and whatever `removeDuplicates` is.
 - Resuming a `failed` job in `removing` always re-reads the target first.
-- Cancelling during `removing` sets `cancelRequested`, re-reads the target, restores missing tracks without any other write, then becomes `cancelled`.
+- Cancelling while `pendingReinserts` is non-empty, in any phase, sets `cancelRequested`, re-reads the target, restores missing tracks without any other write, then becomes `cancelled`.
 
 ### 7.3 Runner
 
@@ -496,6 +504,7 @@ export interface EngineDeps {
   store: KeyValueStore;          // dataStore
   matchCache: MatchCacheStore;   // get/set per provider pair
   now: () => number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>; // default: a timer
 }
 export async function step(job: SyncJob, deps: EngineDeps, signal: AbortSignal): Promise<SyncJob>;
 export async function runJob(job: SyncJob, deps: EngineDeps, opts: {
@@ -576,7 +585,7 @@ export async function errorFromResponse(res: Response, provider: ProviderId): Pr
 Engine reactions:
 - `quota_exceeded` → `waiting_quota`, `resumeAt` = Spotify `Retry-After` / YT next midnight America/Los_Angeles (+1 min).
 - `cookie_invalid` or `backend_unavailable` from YT writes twice consecutively → if Google connected: set `ytBackend='data-api'`, emit banner event, continue; else `needs_auth`.
-- `not_found` on target in `adding` → clear link, set `target.create = true`, restart at `resolving_target` (once).
+- `not_found` on target in `adding`, confirmed by `getPlaylist` (§7.2) → clear link, set `target.create = true`, restart at `resolving_target` (once).
 - `forbidden` on Spotify → `failed` with message "Your Spotify account isn't on this app's allowlist (Spotify Personal tier allows 5 users)".
 
 ## 10. Testing requirements

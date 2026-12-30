@@ -66,6 +66,7 @@ function makeDeps(providers: FakeProvider[], store = new MemoryStore()) {
     store,
     matchCache: createMatchCacheStore(store),
     now: () => NOW,
+    sleep: async () => {},
     canSwitchToDataApi: async () => false,
   };
   return { store, deps };
