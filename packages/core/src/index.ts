@@ -36,6 +36,7 @@ export * from './sync/review';
 export * from './sync/runner';
 export * from './sync/summary';
 export * from './sync/types';
+export * from './util/errorDetails';
 export * from './util/http';
 export * from './util/ids';
 export * from './util/retry';

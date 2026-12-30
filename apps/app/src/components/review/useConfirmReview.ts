@@ -1,9 +1,9 @@
-import { ProviderError } from '@playlister/core';
 import { useToast } from '@playlister/ui';
 import { useCallback, useState } from 'react';
 import { useJobs } from '../../state/jobs';
 import { useReview } from '../../state/review';
 import { runner } from '../../sync/runner';
+import { showError } from '../errors/showError';
 import { reviewItems, wasApplied } from './toRowProps';
 
 /**
@@ -35,8 +35,8 @@ export function useConfirmReview(jobId: string) {
         setConfirming(false);
         return true;
       };
-      const fail = (message: string) => toast.show({ message, tone: 'danger', durationMs: 6000 });
-      const notApplied = () => fail("Your choices weren't applied.");
+      const notApplied = () =>
+        toast.show({ message: "Your choices weren't applied.", tone: 'danger', durationMs: 6000 });
       const check = () => {
         const latest = useJobs.getState().jobs[jobId];
         if (!latest || latest.phase === 'awaiting_review' || !settle()) return;
@@ -61,9 +61,7 @@ export function useConfirmReview(jobId: string) {
         },
         (error: unknown) => {
           settle();
-          fail(
-            error instanceof ProviderError ? error.message : 'Something went wrong on our side.',
-          );
+          showError(error, toast, { returnTo: `/job/${jobId}/review` });
         },
       );
     },

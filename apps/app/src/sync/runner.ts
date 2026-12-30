@@ -9,7 +9,9 @@ import {
 } from '@playlister/core';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { AppState, Platform } from 'react-native';
+import { type ConnState, markExpired, useConnections } from '../state/connections';
 import { useJobs } from '../state/jobs';
+import { jobsRepo } from '../storage';
 import { createEngineDeps } from './engineDeps';
 
 const TICK_MS = 30_000;
@@ -39,13 +41,38 @@ function createLock(): JobLock {
 /** Held while a job is changed or run. Also taken by whoever deletes the jobs (`clearAllData`). */
 export const jobLock = createLock();
 
+/** The sign-in each run started with: one made meanwhile must not be called expired. */
+const signIns = new Map<string, ConnState>();
+
+/** What follows from how a run ended, whichever screen is open. */
+function afterRun(id: string): void {
+  const job = useJobs.getState().jobs[id];
+  const signIn = signIns.get(id);
+  signIns.delete(id);
+  const code = job?.error?.code;
+  if (job?.phase === 'needs_auth' && (code === 'auth_expired' || code === 'auth_invalid')) {
+    if (signIn === useConnections.getState().spotify) {
+      markExpired(job.error?.provider ?? job.target.provider);
+    }
+  }
+  if (job?.phase === 'completed') {
+    jobsRepo
+      .prune(Date.now())
+      .catch((error: unknown) => console.warn('Could not prune old jobs.', error));
+  }
+}
+
 /** Runs the sync jobs. Does not depend on React. */
 export const runner = createRunner({
   engine: createEngineDeps(),
   lock: jobLock,
   serviceName: (provider) => SERVICE_NAMES[provider],
   onJob: (job) => useJobs.getState().upsert(job),
-  onRunning: (id, running) => useJobs.getState().setRunning(id, running),
+  onRunning: (id, running) => {
+    useJobs.getState().setRunning(id, running);
+    if (running) signIns.set(id, useConnections.getState().spotify);
+    else afterRun(id);
+  },
   keepAwake: { activate: activateKeepAwakeAsync, deactivate: deactivateKeepAwake },
   onError: (error) => console.warn('A transfer stopped unexpectedly.', error),
 });
@@ -72,5 +99,13 @@ export async function startRunner(): Promise<{ resumed: SyncJob[] }> {
   setInterval(() => {
     runner.tick().catch((error: unknown) => console.warn('Could not retry transfers.', error));
   }, TICK_MS);
+  // Web only: native has no such event (D14), and relies on the periodic retries.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      runner
+        .retryOffline()
+        .catch((error: unknown) => console.warn('Could not retry transfers.', error));
+    });
+  }
   return runner.resumeOnStart();
 }

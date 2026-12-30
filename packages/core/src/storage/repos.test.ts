@@ -203,6 +203,21 @@ describe('jobs repo', () => {
     expect(await repo.prune(30 * DAY)).toBe(0);
   });
 
+  it('keeps a cancelled job that gave up on tracks to reinsert', async () => {
+    const repo = createJobsRepo(new MemoryStore());
+    const pendingReinserts = [{ trackId: 'a', position: 0 }];
+    await repo.save({ ...job('cancelled', 'cancelled', 0), pendingReinserts });
+    expect(await repo.prune(30 * DAY)).toBe(0);
+  });
+
+  it('keeps a job that another repo saves while old ones are pruned', async () => {
+    const store = new MemoryStore();
+    const repo = createJobsRepo(store);
+    await repo.save(job('done', 'completed', 0));
+    await Promise.all([repo.prune(30 * DAY), createJobsRepo(store).save(job('new', 'paused', 0))]);
+    expect((await repo.list()).map((j) => j.id)).toEqual(['new']);
+  });
+
   it('prunes only old terminal or failed jobs', async () => {
     const store = new MemoryStore();
     const repo = createJobsRepo(store);

@@ -10,7 +10,7 @@ import {
 } from '@playlister/core';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { spotifyToken } from '../auth/spotifyToken';
-import { useConnections } from '../state/connections';
+import { markExpired, useConnections } from '../state/connections';
 import { getProvider } from '../sync/providers';
 
 interface PlaylistsState {
@@ -75,12 +75,6 @@ useConnections.subscribe(({ spotify }, previous) => {
   const replaced = spotify.status === 'connected' && currentSource('spotify') !== entry.source;
   if (spotify.status === 'disconnected' || replaced) drop('spotify');
 });
-
-function markExpired(id: ProviderId) {
-  const { spotify, set } = useConnections.getState();
-  if (id !== 'spotify' || spotify.status !== 'connected') return;
-  set('spotify', { status: 'expired', accountLabel: spotify.accountLabel });
-}
 
 const hasCode = (cause: unknown, code: SyncErrorCode) =>
   cause instanceof ProviderError && cause.code === code;

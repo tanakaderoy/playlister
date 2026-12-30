@@ -2,6 +2,7 @@ import { ConfirmDialog, ProgressBar, Screen, space, Text } from '@playlister/ui'
 import { type Href, useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { SERVICE_AVAILABLE } from '../lib/services';
 import { type TransferDraft, useTransferDraft } from './draft';
 
@@ -98,6 +99,7 @@ export function WizardScreen({
         ],
       }}
       width="content"
+      banner={<OfflineBanner />}
       scroll={scroll}
       bottomBar={bottomBar}
     >

@@ -1,5 +1,6 @@
 import type { AppSettings } from '@playlister/core';
 import {
+  Banner,
   Button,
   Card,
   ConfirmDialog,
@@ -16,13 +17,18 @@ import {
   useToast,
 } from '@playlister/ui';
 import Constants from 'expo-constants';
-import { Stack, useRouter } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
+import { showError } from '../../../components/errors/showError';
 import { ClearBlockedError, clearAllData, clearMatchCache } from '../../../lib/clearAllData';
 import { ALL_PROVIDERS, SERVICE_AVAILABLE, toServiceId } from '../../../lib/services';
+import { estimateStorageBytes } from '../../../lib/storageSize';
 import { useConnections } from '../../../state/connections';
 import { useSettings } from '../../../state/settings';
+
+/** Browsers allow about 5 MB, and Android about 6. */
+const STORAGE_WARNING_BYTES = 4 * 1024 * 1024;
 
 const SOURCE_URL = 'https://github.com/tanakaderoy/playlister';
 
@@ -54,13 +60,20 @@ export default function SettingsScreen() {
   const [confirming, setConfirming] = useState<Confirming>();
   const [blocked, setBlocked] = useState<{ action: Confirming; error: ClearBlockedError }>();
   const [busy, setBusy] = useState(false);
+  const [bytes, setBytes] = useState(0);
+  const focused = useIsFocused();
+
+  // Transfers that ran while another screen was open have changed it.
+  useEffect(() => {
+    if (focused) setBytes(estimateStorageBytes());
+  }, [focused]);
 
   // Apple Music needs no sign-in, so it always counts.
   const connected = 1 + [spotify, youtubeMusic].filter((status) => status === 'connected').length;
 
   function save(patch: Parameters<typeof update>[0]) {
-    update(patch).catch(() => {
-      toast.show({ message: "Couldn't save that setting. Try again.", tone: 'danger' });
+    update(patch).catch((error: unknown) => {
+      showError(error, toast, { message: "Couldn't save that setting. Try again." });
     });
   }
 
@@ -80,9 +93,10 @@ export default function SettingsScreen() {
       }
     } catch (error) {
       if (error instanceof ClearBlockedError) setBlocked({ action, error });
-      else toast.show({ message: "Couldn't clear the data. Try again.", tone: 'danger' });
+      else showError(error, toast, { message: "Couldn't clear the data. Try again." });
     } finally {
       setBusy(false);
+      setBytes(estimateStorageBytes());
     }
   }
 
@@ -100,6 +114,13 @@ export default function SettingsScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <Screen title="Settings" header={{ title: 'Settings', large: true }} width="content">
         <View style={styles.sections}>
+          {bytes > STORAGE_WARNING_BYTES ? (
+            <Banner
+              tone="warning"
+              title="Storage is almost full. Clear match cache to free space."
+              action={{ label: 'Clear match cache', onPress: () => clear('cache') }}
+            />
+          ) : null}
           <Section title="Appearance" padded>
             <SegmentedControl
               options={THEMES}
@@ -156,8 +177,8 @@ export default function SettingsScreen() {
                 variant="ghost"
                 size="sm"
                 onPress={() => {
-                  Linking.openURL(SOURCE_URL).catch(() => {
-                    toast.show({ message: "Couldn't open the link.", tone: 'danger' });
+                  Linking.openURL(SOURCE_URL).catch((error: unknown) => {
+                    showError(error, toast, { message: "Couldn't open the link." });
                   });
                 }}
               />
