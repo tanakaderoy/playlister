@@ -52,7 +52,7 @@ Use the source and copy from B, or another pair you can lose. In Spotify, add 3 
 
 ## E. Apple Music → Spotify
 
-- [ ] New transfer → Apple Music → paste the link → a preview shows the playlist name and the right track count.
+- [ ] New transfer → Apple Music → paste the link → a preview shows the playlist's name and cover. It shows a track count only up to 100 tracks.
 - [ ] Spotify → "Create a new playlist" → Start transfer → it completes and most tracks are matched, in the source's order.
 - [ ] On the result, under "Not found", tap "Export ⤓" → "Download .csv" → you get a CSV listing the tracks that were not found. "Copy as text" copies the same list.
 
