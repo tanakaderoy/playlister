@@ -9,6 +9,7 @@ import { nextPacificMidnight, pacificDay } from '../util/time';
 import { cancelJob, isWaitingUntil, pauseJob, resumeJob, runJob, step } from './engine';
 import { createJob, isRunnable } from './job';
 import { getJobProgress } from './progress';
+import { summarizeJob } from './summary';
 import type { EngineDeps, EngineEvent, SyncJob, SyncOptions, SyncTarget } from './types';
 
 const NOW = 1_700_000_000_000;
@@ -847,6 +848,115 @@ describe('pause, resume and cancel', () => {
   });
 });
 
+describe('counts for the summary', () => {
+  const zeros = { notFound: 0, skipped: 0, sameSong: 0, notAdded: 0, duplicatesRemoved: 0 };
+
+  it('counts a batch whose reply was lost, and a track that was there before', async () => {
+    const error = providerError('timeout');
+    const failures: FakeProviderOptions['failures'] = [
+      { method: 'addTracks', times: 1, skip: 1, when: 'after', error },
+    ];
+    const { deps, target } = newTarget({
+      existing: [catalog(7)[0]!],
+      targetOpts: {
+        capabilities: { maxAddBatch: 2 },
+        playlists: [{ playlist: playlist('spotify', 'tgt'), entries: [catalog(7)[0]!] }],
+        failures,
+      },
+    });
+    const stopped = await run(newJob(), deps);
+    expect(stopped.phase).toBe('paused');
+    const done = await run(resume(stopped), deps);
+
+    expect(idsOf(target, 'tgt')).toHaveLength(7);
+    expect(summarizeJob(done)).toEqual({ ...zeros, added: 6, alreadyPresent: 1 });
+    expect(await createHistoryRepo(deps.store).list()).toMatchObject([
+      { stats: { added: 6 }, alreadyPresent: 1 },
+    ]);
+  });
+
+  it('counts every removed copy, although one call removes them all', async () => {
+    const lone = extra('spotify', 0);
+    const existing = [lone, lone, lone];
+    const { deps } = setup({
+      source: sources(1),
+      catalog: catalog(1),
+      existing,
+      targetOpts: {
+        removeSemantics: 'all-occurrences',
+        playlists: [{ playlist: playlist('spotify', 'tgt'), entries: existing }],
+      },
+    });
+    const done = await run(newJob({}, { removeDuplicates: true }), deps);
+
+    expect(summarizeJob(done)).toEqual({
+      ...zeros,
+      added: 1,
+      alreadyPresent: 0,
+      duplicatesRemoved: 2,
+    });
+  });
+
+  it('does not count tracks added to a playlist that was then deleted', async () => {
+    const { deps, target } = newTarget(smallBatches());
+    const add = target.addTracks.bind(target);
+    vi.spyOn(target, 'addTracks')
+      .mockImplementationOnce(add)
+      .mockImplementationOnce(async (id) => {
+        destroy(target, id);
+        throw providerError('not_found');
+      });
+    const done = await run(newJob(), deps);
+
+    expect(done.notFoundRestarted).toBe(true);
+    expect(summarizeJob(done)).toEqual({ ...zeros, added: 7, alreadyPresent: 0 });
+  });
+
+  it('keeps its own tracks as added when the same playlist is wrongly reported gone', async () => {
+    const { deps, target } = newTarget(smallBatches());
+    const add = target.addTracks.bind(target);
+    vi.spyOn(target, 'addTracks')
+      .mockImplementationOnce(add)
+      .mockRejectedValueOnce(providerError('not_found'));
+    vi.spyOn(target, 'getPlaylist').mockRejectedValueOnce(providerError('not_found'));
+    const done = await run(newJob(), deps);
+
+    expect(done.notFoundRestarted).toBe(true);
+    expect(await playlistsNamed(target)).toHaveLength(1);
+    expect(summarizeJob(done)).toEqual({ ...zeros, added: 7, alreadyPresent: 0 });
+  });
+
+  it('counts two source tracks that match one song once', async () => {
+    const { deps } = setup({
+      source: [...sources(2), { ...track('apple-music', 'again', 0), isrc: undefined }],
+      catalog: catalog(2),
+    });
+    const done = await run(newJob(), deps);
+
+    expect(summarizeJob(done)).toEqual({ ...zeros, added: 2, alreadyPresent: 0, sameSong: 1 });
+  });
+
+  it('tells apart tracks that never arrived', async () => {
+    const { deps, target } = newTarget(smallBatches());
+    vi.spyOn(target, 'addTracks').mockImplementation(async () => ({}));
+    const done = await run(newJob(), deps);
+
+    expect(done.phase).toBe('completed');
+    expect(summarizeJob(done)).toEqual({ ...zeros, added: 0, alreadyPresent: 0, notAdded: 7 });
+  });
+
+  it('keeps the old counting for a job planned without the new fields', async () => {
+    const { deps } = newTarget(smallBatches());
+    const { after } = await stepUntil(newJob(), deps, (j) => j.addCursor === 4);
+    const { plannedAdds, targetSizeBefore, countedTargetId, ...old } = after;
+    const done = await run(resume(old, true), deps);
+
+    expect(done.phase).toBe('completed');
+    expect(done.plannedAdds).toBeUndefined();
+    expect(summarizeJob(done)).toMatchObject({ sameSong: 0, notAdded: 0 });
+  });
+});
+
 // Randomized: a Spotify-like target, with one or more interruptions anywhere.
 
 /** mulberry32 */
@@ -1023,6 +1133,22 @@ async function check({ s, job, target }: Awaited<ReturnType<typeof runScenario>>
       expect(has).toBeLessThanOrEqual(Math.max(had, 1));
     }
   }
+
+  const put = after.filter((id) => !original.includes(id)).length;
+  if (job.phase !== 'completed') {
+    // Cancelled without another read: a write whose reply was lost is not counted.
+    expect(job.stats.added).toBeLessThanOrEqual(put);
+    return;
+  }
+  expect(summarizeJob(job)).toEqual({
+    added: put,
+    alreadyPresent: wanted.filter((id) => original.includes(id)).length,
+    notFound: 0,
+    skipped: 0,
+    sameSong: 0,
+    notAdded: 0,
+    duplicatesRemoved: original.length + put - after.length,
+  });
 }
 
 async function attempt(seed: number, faults: Fault[], cancel: boolean, stale: boolean) {
