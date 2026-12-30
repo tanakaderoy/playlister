@@ -436,7 +436,7 @@ export interface ToastOptions {
   - Optional leading icon (`check-circle` for success, `alert-triangle` for danger).
   - Message in `callout`.
   - Action as a text button in `primarySoft` color (light) or `primary` (dark), `subhead` 600.
-- **Position:** bottom center, `space.lg` from the safe-area bottom (above the BottomBar when present). At ≥ lg, bottom-left of the content area. Only one toast at a time: a new one replaces the old.
+- **Position:** bottom center, `space.lg` from the safe-area bottom (above the BottomBar when present). At ≥ lg, bottom-left of the content area (the app passes the sidebar width as `leftInset`). Only one toast at a time: a new one replaces the old.
 - **Motion:** enters with translateY 16→0 plus opacity over `duration.base` with `decelerate`. Exits over `duration.fast` with `accelerate`.
 - **A11y:** `accessibilityLiveRegion="polite"` / `role="status"`. Danger toasts use `assertive` / `role="alert"`. On native, call `AccessibilityInfo.announceForAccessibility(message)`.
 

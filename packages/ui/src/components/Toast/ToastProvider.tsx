@@ -39,6 +39,8 @@ export interface ToastProviderProps {
   children: ReactNode;
   /** Safe-area bottom, plus the BottomBar height where one is present. Default 0. */
   bottomInset?: number;
+  /** Width of a sidebar at ≥ lg, so toasts sit in the content area. Ignored below lg. Default 0. */
+  leftInset?: number;
 }
 
 interface ActiveToast extends ToastOptions {
@@ -60,7 +62,7 @@ export function useToast(): ToastApi {
   return api;
 }
 
-export function ToastProvider({ children, bottomInset = 0 }: ToastProviderProps) {
+export function ToastProvider({ children, bottomInset = 0, leftInset = 0 }: ToastProviderProps) {
   const breakpoint = useBreakpoint();
   // Read here, not in the toast, so the preference is already known when a toast appears.
   const reduced = useReducedMotion();
@@ -107,7 +109,11 @@ export function ToastProvider({ children, bottomInset = 0 }: ToastProviderProps)
       <View
         style={[
           styles.region,
-          { bottom: space.lg + bottomInset, alignItems: wide ? 'flex-start' : 'center' },
+          {
+            bottom: space.lg + bottomInset,
+            left: wide ? leftInset : 0,
+            alignItems: wide ? 'flex-start' : 'center',
+          },
         ]}
       >
         {/* Both live regions stay mounted: screen readers miss text in a region that is new. */}
@@ -235,7 +241,6 @@ function ToastView({
 const styles = StyleSheet.create({
   region: {
     position: 'absolute',
-    left: 0,
     right: 0,
     paddingHorizontal: space.lg,
     pointerEvents: 'box-none',
