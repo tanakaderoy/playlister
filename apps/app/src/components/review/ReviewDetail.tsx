@@ -13,7 +13,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { serviceName } from '../job/phaseLabels';
 import { AlternativesList, type Scored, useAlternatives } from './AlternativesSheet';
 import type { RowAction } from './ReviewList';
-import { artistsOf, type ReviewItem, toCandidate, toRowProps, trackStatus } from './toRowProps';
+import {
+  artistsOf,
+  type ReviewItem,
+  subtitleOf,
+  toCandidate,
+  toRowProps,
+  trackStatus,
+} from './toRowProps';
 
 /** The right column of the wide layout: the comparison, with the alternatives inline. */
 export function ReviewDetail({
@@ -105,7 +112,7 @@ function Summary({
         ) : (
           <Text color="textMuted">
             {match?.reason === 'unplayable'
-              ? "This track isn't playable, so it can't be matched."
+              ? `${subtitleOf(item)}. No other version was copied.`
               : decision?.kind === 'skip' || match?.skipped
                 ? 'Skipped'
                 : match

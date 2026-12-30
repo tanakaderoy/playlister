@@ -1,6 +1,12 @@
-import { dedupeSource } from '../dedupe';
+import { dedupeSource, hasPositionalId } from '../dedupe';
 import { ProviderError, type SyncErrorInfo, toErrorInfo } from '../errors';
-import { cacheEntryFor, matchFromCache, pickBestMatch, toTrackQuery } from '../match/matcher';
+import {
+  cacheEntryFor,
+  matchCacheKey,
+  matchFromCache,
+  pickBestMatch,
+  toTrackQuery,
+} from '../match/matcher';
 import type { MatchResult } from '../match/types';
 import type { Playlist, PlaylistEntry, Track } from '../model';
 import type { MusicProvider } from '../providers/types';
@@ -162,7 +168,7 @@ const unplayableMatch = (track: Track): MatchResult => ({
   reason: 'unplayable',
 });
 
-/** Within one service the source track is the target track, so there is nothing to search for. */
+/** Within one service a playable source track is the target track: nothing to search for. */
 const sameTrackMatch = (track: Track): MatchResult => ({
   sourceTrackId: track.id,
   source: track,
@@ -182,16 +188,21 @@ async function readSource({ job, source, signal }: StepContext): Promise<void> {
 
   const { unique, unplayable } = dedupeSource(job.sourceTracks);
   job.sourceTracks = unique;
-  job.matches = {
+  const matches = {
     ...job.matches,
     ...Object.fromEntries(unplayable.map((t) => [t.id, unplayableMatch(t)])),
   };
-  if (job.source.provider === job.target.provider) {
-    for (const track of unique) job.matches[track.id] = sameTrackMatch(track);
-    job.matchQueue = [];
-  } else {
-    job.matchQueue = unique.map((t) => t.id);
+  // After a restart, another file may have taken a position. The cache still knows each file.
+  for (const track of unique.filter(hasPositionalId)) delete matches[track.id];
+  const sameService = job.source.provider === job.target.provider;
+  if (sameService) {
+    for (const track of unique) {
+      if (track.playable) matches[track.id] = sameTrackMatch(track);
+    }
   }
+  job.matches = matches;
+  // An unplayable track needs another release, also within one service.
+  job.matchQueue = unique.filter((t) => !sameService || !t.playable).map((t) => t.id);
   job.phase = job.target.playlistId ? 'reading_target' : 'matching';
 }
 
@@ -224,7 +235,7 @@ async function matchBatch({ job, deps, target, signal }: StepContext): Promise<v
     walked += 1;
     const track = tracks.get(id);
     if (!track || matches[id]) continue;
-    const hit = matchFromCache(track, cache[id], to);
+    const hit = matchFromCache(track, cache[matchCacheKey(track)], to);
     // A cached match has no title to show. An uncertain one may need review, unless it was added
     // before, so it is searched again.
     const reviewable = hit?.confidence === 'medium' && !present.has(hit.target?.id ?? '');
@@ -242,11 +253,15 @@ async function matchBatch({ job, deps, target, signal }: StepContext): Promise<v
     for (const { key, candidates } of res.results) {
       const track = tracks.get(key);
       if (!track || later.has(key)) continue;
-      const result = pickBestMatch(track, candidates);
+      // Within one service, the unplayable track itself is not another release of it.
+      const others = from === to ? candidates.filter((c) => c.id !== track.id) : candidates;
+      const best = pickBestMatch(track, others);
+      // Nothing was found for an unplayable track: there is nothing for the user to decide.
+      const result = !track.playable && best.confidence === 'none' ? unplayableMatch(track) : best;
       matches[key] = result;
       const entry = cacheEntryFor(result, deps.now());
       if (entry) {
-        cache[key] = entry;
+        cache[matchCacheKey(track)] = entry;
         changed = true;
       }
     }

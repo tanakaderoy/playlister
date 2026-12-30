@@ -51,6 +51,27 @@ export function recordingLookup(tracks: Track[]): (track: Track) => boolean {
   };
 }
 
+/** A file of the user's own in a Spotify playlist; it has no catalog id. */
+export function isLocalFile(t: Track): boolean {
+  return t.provider === 'spotify' && t.id.startsWith('local:');
+}
+
+/** Spotify gives local files and removed items no id, so theirs is made from the position. */
+export function hasPositionalId(t: Track): boolean {
+  return isLocalFile(t) || (t.provider === 'spotify' && t.id.startsWith('unavailable:'));
+}
+
+/** An unplayable track is only looked for if there is something reliable to look for it by. */
+function canBeMatched(t: Track): boolean {
+  return (
+    t.playable || !!t.isrc || (t.title.trim() !== '' && (t.artists[0] ?? '') !== 'Unknown Artist')
+  );
+}
+
+/**
+ * `unique` holds the tracks to match, including unplayable ones that may exist on another release.
+ * `unplayable` holds those there is nothing to search for.
+ */
 export function dedupeSource(tracks: Track[]): {
   unique: Track[];
   unplayable: Track[];
@@ -60,13 +81,19 @@ export function dedupeSource(tracks: Track[]): {
   const unplayable: Track[] = [];
   let dropped = 0;
   for (const track of tracks) {
-    if (!track.playable) {
+    if (!canBeMatched(track)) {
       unplayable.push(track);
       continue;
     }
     const key = identityKey(track);
-    if (unique.has(key)) dropped += 1;
-    else unique.set(key, track);
+    const kept = unique.get(key);
+    if (kept) {
+      dropped += 1;
+      if (kept.playable || !track.playable) continue;
+      // The playable one is kept, at its own place in the order.
+      unique.delete(key);
+    }
+    unique.set(key, track);
   }
   return { unique: [...unique.values()], unplayable, dropped };
 }
