@@ -45,7 +45,7 @@ Engineers must not re-decide these. Issues refer to them as D#.
 
 - **D1** Routes live under `apps/app/src/app/` and use the design's route names (see C1).
 - **D2** Match confidence thresholds come from core: ISRC = exact, ≥ 0.85 high, 0.70–0.85 medium (auto-accepted, flagged), < 0.70 none. `MatchStatusChip` maps exact/high → `matched`, medium → `low`, none → `notFound` (see C2).
-- **D3** Review happens **before** writing, as in the architecture state machine. `planning → awaiting_review` only when `options.reviewBeforeApply && needsReviewCount(plan) > 0`. The progress screen shows "<n> tracks need a look" with "Review <n> tracks" and "Finish without them", which accepts medium matches and skips the not-found ones (see C3).
+- **D3** Review happens **before** writing, as in the architecture state machine. `planning → awaiting_review` only when `options.reviewBeforeApply && needsReviewCount(plan) > 0`. The progress screen shows "<n> tracks need a look" with "Review <n> tracks" and "Finish without reviewing". That button and "Done reviewing" do the same with the undecided tracks: likely (medium) matches are added as suggested and not-found ones are skipped. Choices already made apply (see C3).
 - **D4** New `SyncOptions.removeDuplicates` (default **false**, confirmed by the user) backs the confirm-screen switch "Remove duplicates in target". When false, the plan has no removals, and no reinserts except those restoring an interrupted run (D24).
 - **D5** `aggressiveDedupe` (soft duplicates) stays in settings with no UI in v1 (default false).
 - **D6** `PlaylistLink` gains `id`, `targetName`, `sourceUrl`, `options`, `lastJobId`. `SyncJob` gains `linkId`. A new `HistoryEntry` type is persisted under `history` (last 50).

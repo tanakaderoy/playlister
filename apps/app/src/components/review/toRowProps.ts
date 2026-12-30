@@ -81,22 +81,15 @@ export function toCandidate(track: Track, score: number): MatchCandidate {
   };
 }
 
-/** The match on offer: the chosen track, or else the closest one that was found. */
-export function bestOf(
-  match: MatchResult | undefined,
-): { track: Track; score: number } | undefined {
-  if (match?.target) return { track: match.target, score: match.score };
-  return match?.candidates[0];
-}
-
 export function toRowProps(
   result: MatchResult,
   decision: ReviewDecision | undefined,
   target: ProviderId,
 ): Pick<MatchReviewRowProps, 'source' | 'target' | 'candidate' | 'alternatives' | 'decision'> {
   const { source } = result;
-  const best = bestOf(result);
-  const candidate = best && toCandidate(best.track, best.score);
+  // Without a target there is nothing to offer: what was found is below the medium threshold, and is
+  // only listed among the alternatives.
+  const candidate = result.target && toCandidate(result.target, result.score);
   const alternatives = result.candidates
     .slice(0, MAX_ALTERNATIVES)
     .map(({ track, score }) => toCandidate(track, score));
@@ -125,16 +118,6 @@ export function toRowProps(
             ? 'skipped'
             : { pickedId: decision.track.id },
   };
-}
-
-/**
- * Accepting a match that core did not choose by itself has to say which track: core ignores
- * `accept` for a match without a target.
- */
-export function acceptDecision(match: MatchResult | undefined): ReviewDecision | undefined {
-  if (match?.target) return { kind: 'accept' };
-  const best = bestOf(match);
-  return best && { kind: 'pick', track: best.track, score: best.score };
 }
 
 /** The status chip of a track, taking the decision about it into account. */

@@ -59,6 +59,13 @@ const OTHER_LABEL = 'Other match for this track';
 const ACCEPT_LABEL = 'Use this match';
 const SEARCH_LABEL = 'Search for a match';
 
+/** "Other match…" when there is something to choose from, "Search…" when there is nothing. */
+function findAction({ candidate, alternatives }: MatchReviewRowProps) {
+  return candidate || alternatives?.length
+    ? { label: 'Other match…', accessibilityLabel: OTHER_LABEL }
+    : { label: 'Search…', accessibilityLabel: SEARCH_LABEL };
+}
+
 export function MatchReviewRow(props: MatchReviewRowProps) {
   const { source, candidate, decision, index, total, testID } = props;
   // The window width picks the layout: stacked card, row with icons, row with buttons.
@@ -100,15 +107,8 @@ function useCollapseAnimation(collapsed: boolean) {
   }
 }
 
-function StackedCard({
-  source,
-  target,
-  candidate,
-  onAccept,
-  onPickAlternative,
-  onSkip,
-  layout: variant,
-}: MatchReviewRowProps) {
+function StackedCard(props: MatchReviewRowProps) {
+  const { source, target, candidate, onAccept, onPickAlternative, onSkip, layout: variant } = props;
   const detail = variant === 'detail';
   const actionStyle = [styles.action, candidate && styles.fittedAction];
   return (
@@ -165,13 +165,7 @@ function StackedCard({
           </>
         ) : (
           <View style={styles.action}>
-            <Button
-              label="Search…"
-              accessibilityLabel={SEARCH_LABEL}
-              size="sm"
-              fullWidth
-              onPress={onPickAlternative}
-            />
+            <Button {...findAction(props)} size="sm" fullWidth onPress={onPickAlternative} />
           </View>
         )}
       </View>
@@ -179,15 +173,8 @@ function StackedCard({
   );
 }
 
-function WideRow({
-  source,
-  target,
-  candidate,
-  onAccept,
-  onPickAlternative,
-  onSkip,
-  textActions,
-}: MatchReviewRowProps & { textActions: boolean }) {
+function WideRow(props: MatchReviewRowProps & { textActions: boolean }) {
+  const { source, target, candidate, onAccept, onPickAlternative, onSkip, textActions } = props;
   return (
     <View style={styles.wide}>
       <View style={styles.column}>
@@ -220,12 +207,7 @@ function WideRow({
                 />
               </>
             ) : (
-              <Button
-                label="Search…"
-                accessibilityLabel={SEARCH_LABEL}
-                size="sm"
-                onPress={onPickAlternative}
-              />
+              <Button {...findAction(props)} size="sm" onPress={onPickAlternative} />
             )}
             <Button
               label="Skip"
@@ -247,7 +229,7 @@ function WideRow({
             ) : null}
             <IconButton
               icon="search"
-              accessibilityLabel={candidate ? OTHER_LABEL : SEARCH_LABEL}
+              accessibilityLabel={findAction(props).accessibilityLabel}
               onPress={onPickAlternative}
             />
             <IconButton icon="skip-forward" accessibilityLabel={SKIP_LABEL} onPress={onSkip} />
@@ -291,6 +273,8 @@ function DecidedRow({
         <Text numberOfLines={1}>
           {skipped ? (
             'Skipped'
+          ) : chosen && !chosen.artist ? (
+            'Using the match from an earlier transfer'
           ) : chosen ? (
             <>
               Using <Text style={styles.italic}>{chosen.title}</Text> by {chosen.artist}
@@ -364,16 +348,18 @@ function TrackBlock({
           {heading}
         </Text>
         <Text variant="bodyStrong">{track.title}</Text>
-        <Text variant="footnote" color="textMuted">
-          <MetaPart differs={differs?.artist}>{track.artist}</MetaPart>
-          {track.album ? ` · ${track.album}` : null}
-          {time ? (
-            <>
-              {' · '}
-              <MetaPart differs={differs?.duration}>{time}</MetaPart>
-            </>
-          ) : null}
-        </Text>
+        {track.artist ? (
+          <Text variant="footnote" color="textMuted">
+            <MetaPart differs={differs?.artist}>{track.artist}</MetaPart>
+            {track.album ? ` · ${track.album}` : null}
+            {time ? (
+              <>
+                {' · '}
+                <MetaPart differs={differs?.duration}>{time}</MetaPart>
+              </>
+            ) : null}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

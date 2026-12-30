@@ -1,4 +1,4 @@
-import { ProviderError, type SyncJob } from '@playlister/core';
+import type { SyncJob } from '@playlister/core';
 import {
   Banner,
   BottomBar,
@@ -13,7 +13,6 @@ import {
   Text,
   TextField,
   useBreakpoint,
-  useToast,
 } from '@playlister/ui';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,16 +28,9 @@ import {
   type RowAction,
   TrackList,
 } from '../../../components/review/ReviewList';
-import {
-  acceptDecision,
-  artistsOf,
-  type ReviewItem,
-  reviewItems,
-  wasApplied,
-} from '../../../components/review/toRowProps';
-import { useJobs } from '../../../state/jobs';
+import { artistsOf, type ReviewItem, reviewItems } from '../../../components/review/toRowProps';
+import { useConfirmReview } from '../../../components/review/useConfirmReview';
 import { type Decisions, useReview } from '../../../state/review';
-import { runner } from '../../../sync/runner';
 import { useJob } from '../../../sync/useJob';
 
 type Filter = 'all' | 'review' | 'notFound';
@@ -67,7 +59,6 @@ function closedReason(job: SyncJob): string | undefined {
 
 function ReviewScreen({ jobId }: { jobId: string }) {
   const router = useRouter();
-  const toast = useToast();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const bp = useBreakpoint();
@@ -82,7 +73,7 @@ function ReviewScreen({ jobId }: { jobId: string }) {
   const [sheetId, setSheetId] = useState<string>();
   const [selectedId, setSelectedId] = useState<string>();
   const [focus, setFocus] = useState<FocusRequest>();
-  const [confirming, setConfirming] = useState(false);
+  const { confirming, confirm } = useConfirmReview(jobId);
   const detail = useRef<ComponentRef<typeof View>>(null);
 
   const items = useMemo(() => (job ? reviewItems(job) : { all: [], review: [] }), [job]);
@@ -155,8 +146,9 @@ function ReviewScreen({ jobId }: { jobId: string }) {
         useReview.getState().undo(jobId, id);
         setFocus({ id });
       } else {
-        const decision = action === 'skip' ? { kind: 'skip' as const } : acceptDecision(item.match);
-        if (decision) decide(item, decision);
+        // Core ignores `accept` for a match without a track.
+        if (action === 'skip') decide(item, { kind: 'skip' });
+        else if (item.match?.target) decide(item, { kind: 'accept' });
       }
     },
     [jobId, decide],
@@ -229,51 +221,6 @@ function ReviewScreen({ jobId }: { jobId: string }) {
     useReview.getState().decide(jobId, chosen);
   }
 
-  /**
-   * The runner's call resolves when the whole run ends, so this watches the job instead: it has
-   * been confirmed once it leaves the review.
-   */
-  function confirm() {
-    const sent = decisions;
-    const skipped = left;
-    let settled = false;
-    const settle = () => {
-      if (settled) return false;
-      settled = true;
-      unsubscribe();
-      setConfirming(false);
-      return true;
-    };
-    const notApplied = () =>
-      toast.show({ message: "Your choices weren't applied.", tone: 'danger', durationMs: 6000 });
-    const check = () => {
-      const latest = useJobs.getState().jobs[jobId];
-      if (!latest || latest.phase === 'awaiting_review' || !settle()) return;
-      // Another tab, or "Finish without them", may have got there first.
-      if (!wasApplied(latest, sent)) return notApplied();
-      useReview.getState().clear(jobId);
-      if (skipped > 0) {
-        const tracks = skipped === 1 ? '1 track' : `${skipped} tracks`;
-        toast.show({ message: `${tracks} skipped. You can review them from the result.` });
-      }
-      if (current.current.focused && mounted.current) goBack();
-    };
-    const unsubscribe = useJobs.subscribe(check);
-    setConfirming(true);
-    runner.confirmReview(jobId, sent).then(
-      () => {
-        check();
-        if (settle()) notApplied();
-      },
-      (error: unknown) => {
-        settle();
-        const message =
-          error instanceof ProviderError ? error.message : 'Something went wrong on our side.';
-        toast.show({ message, tone: 'danger', durationMs: 6000 });
-      },
-    );
-  }
-
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -282,13 +229,19 @@ function ReviewScreen({ jobId }: { jobId: string }) {
     };
   }, []);
 
+  function finish() {
+    confirm(() => {
+      if (current.current.focused && mounted.current) goBack();
+    });
+  }
+
   const bar =
     job && !readOnly && loaded ? (
       <BottomBar>
         <Button
-          label={left > 0 ? `Done reviewing (${left} left skip)` : 'Done'}
+          label={left > 0 ? `Done reviewing (${left} skipped)` : 'Done'}
           loading={confirming}
-          onPress={confirm}
+          onPress={finish}
         />
       </BottomBar>
     ) : null;
