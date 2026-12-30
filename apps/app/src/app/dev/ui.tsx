@@ -6,6 +6,7 @@ import {
   interactionStyle,
   ListRow,
   layout,
+  MatchReviewRow,
   MatchStatusChip,
   ProgressBar,
   radii,
@@ -27,6 +28,29 @@ import { dataStore, secureStore } from '../../storage';
 
 const VARIANTS = Object.keys(typography) as TypographyVariant[];
 const noop = () => {};
+
+const REVIEW_PROPS = {
+  source: {
+    title: 'Blue in Green',
+    artist: 'Miles Davis',
+    album: 'Kind of Blue',
+    durationMs: 337_000,
+    service: 'spotify',
+  },
+  target: 'youtubeMusic',
+  onAccept: noop,
+  onPickAlternative: noop,
+  onSkip: noop,
+  onUndo: noop,
+} as const;
+
+const REVIEW_CANDIDATE = {
+  id: 'live',
+  title: 'Blue in Green (Live)',
+  artist: 'Miles Davis Sextet',
+  durationMs: 432_000,
+  confidence: 0.64,
+};
 
 const TEST_KEY = 'dev:test';
 const STORES = { secureStore, dataStore };
@@ -177,6 +201,22 @@ function Gallery({ onToggle, onThemeSaved }: { onToggle: () => void; onThemeSave
           MATCH STATUS CHIP
         </Text>
         <MatchStatusChip status="matched" />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          MATCH REVIEW ROW
+        </Text>
+        <MatchReviewRow {...REVIEW_PROPS} candidate={REVIEW_CANDIDATE} index={1} total={4} />
+        <MatchReviewRow {...REVIEW_PROPS} index={2} total={4} />
+        <MatchReviewRow
+          {...REVIEW_PROPS}
+          candidate={REVIEW_CANDIDATE}
+          decision="accepted"
+          index={3}
+          total={4}
+        />
+        <MatchReviewRow {...REVIEW_PROPS} decision="skipped" index={4} total={4} />
       </View>
 
       <View style={styles.section}>

@@ -319,11 +319,11 @@ export interface MatchReviewRowProps {
      - "Artist · Album · 3:42" in `footnote`, `textMuted`
      The candidate block has a `surfaceSunken` fill, radius `radii.md` and padding `space.md`. Any part that differs from the source (artist, or duration off by more than 5 s) is shown in `warning` color with weight 600.
   3. Action row (`space.md` above), equal-width buttons with gap `space.sm`: secondary sm "Skip", secondary sm "Other match…", primary sm "Use this". When `candidate` is undefined, the actions are secondary "Skip" and primary "Search…" (opens the alternatives Sheet in search mode).
-- **Wide layout (≥ md):** a single row inside a list group, `minHeight: 88`, grid columns `1fr 24px 1fr auto`. The source sits on the left, an `arrow-right` icon in the middle, the candidate on the right, and the actions are IconButtons with text tooltips (`check` Use this, `search` Other match, `skip-forward` Skip) or sm buttons when the width is ≥ 1120.
+- **Wide layout (≥ md):** a single row inside a list group, `minHeight: 88`, grid columns `1fr 24px 1fr auto auto`. The source sits on the left, an `arrow-right` icon in the middle, the candidate on the right, then the MatchStatusChip, and the actions are IconButtons with text tooltips (`check` Use this, `search` Other match, `skip-forward` Skip) or sm buttons when the width is ≥ 1120.
 - **Decided state:** the card collapses to a 56 row: a check or skip icon, "Using *Title* by Artist" or "Skipped", and a ghost sm "Undo". Animate height over `duration.base` with `easing.standard` (instant when reduced motion is on).
 - **A11y:**
   - The card is a group labelled "Track 3 of 14: Title by Artist. Best match: Title by Artist, 64 percent."
-  - Each button has an explicit label ("Use this match", "Choose another match", "Skip this track").
+  - Each button has an explicit label ("Use this match", "Other match for this track", "Skip this track").
   - After a decision, focus moves to the next undecided card.
 
 ## ProgressBar

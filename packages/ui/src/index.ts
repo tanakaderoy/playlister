@@ -8,6 +8,7 @@ export { Header, type HeaderProps } from './components/Header';
 export { type FeatherName, Icon, type IconProps } from './components/Icon';
 export { IconButton, type IconButtonProps } from './components/IconButton';
 export { ListRow, type ListRowProps } from './components/ListRow';
+export { MatchReviewRow, type MatchReviewRowProps } from './components/MatchReviewRow';
 export {
   type MatchStatus,
   MatchStatusChip,
@@ -51,6 +52,7 @@ export {
   formatTrackDuration,
   percent,
 } from './format';
+export { diffFields, type MatchCandidate } from './review';
 export { chipLabel, statusForConfidence } from './status';
 export { interactionStyle, type PressState, withAlpha } from './theme/pressable';
 export { type Theme, type ThemeMode, ThemeProvider, useTheme } from './theme/ThemeProvider';
