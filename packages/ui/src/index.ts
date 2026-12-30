@@ -1,5 +1,7 @@
+export { BottomBar, type BottomBarProps } from './components/BottomBar';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './components/Button';
 export { Card, type CardProps } from './components/Card';
+export { Header, type HeaderProps } from './components/Header';
 export { type FeatherName, Icon, type IconProps } from './components/Icon';
 export { IconButton, type IconButtonProps } from './components/IconButton';
 export { ListRow, type ListRowProps } from './components/ListRow';
@@ -9,6 +11,8 @@ export {
   type MatchStatusChipProps,
 } from './components/MatchStatusChip';
 export { ProgressBar, type ProgressBarProps } from './components/ProgressBar';
+export { Screen, type ScreenProps } from './components/Screen';
+export { SectionHeading, type SectionHeadingProps } from './components/SectionHeading';
 export { SegmentedControl, type SegmentedControlProps } from './components/SegmentedControl';
 export {
   SERVICE_META,
