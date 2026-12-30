@@ -1,9 +1,17 @@
-import { colors, ThemeProvider, useTheme } from '@playlister/ui';
+import {
+  colors,
+  layout,
+  ThemeProvider,
+  ToastProvider,
+  useBreakpoint,
+  useTheme,
+} from '@playlister/ui';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../state/settings';
 import { jobsRepo } from '../storage';
 
@@ -37,6 +45,22 @@ function HydrationGate() {
   return <RootStack />;
 }
 
+/** Keeps toasts clear of the bottom bars on small screens and of the sidebar on wide ones. */
+function Toasts({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const bp = useBreakpoint();
+  const wide = bp === 'lg' || bp === 'xl';
+
+  return (
+    <ToastProvider
+      bottomInset={insets.bottom + (wide ? 0 : layout.bottomBarHeight)}
+      leftInset={insets.left + layout.sidebarWidth}
+    >
+      {children}
+    </ToastProvider>
+  );
+}
+
 export default function RootLayout() {
   const theme = useSettings((state) => state.settings.theme);
 
@@ -50,8 +74,9 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider mode={theme}>
-      {/* TODO(#18): wrap in `ToastProvider` once `@playlister/ui` exports it. */}
-      <HydrationGate />
+      <Toasts>
+        <HydrationGate />
+      </Toasts>
     </ThemeProvider>
   );
 }
