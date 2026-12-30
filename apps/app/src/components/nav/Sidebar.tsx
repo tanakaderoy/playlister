@@ -1,4 +1,13 @@
-import { Icon, interactionStyle, layout, radii, space, Text, useTheme } from '@playlister/ui';
+import {
+  Button,
+  Icon,
+  interactionStyle,
+  layout,
+  radii,
+  space,
+  Text,
+  useTheme,
+} from '@playlister/ui';
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,20 +74,7 @@ export function Sidebar() {
         })}
       </View>
 
-      {/* TODO(#15): use `Button` from `@playlister/ui` once it is exported. */}
-      <Pressable
-        onPress={() => router.navigate('/transfer')}
-        accessibilityRole="button"
-        style={(press) => [
-          styles.button,
-          interactionStyle(press, theme, { radius: radii.md }),
-          { backgroundColor: press.pressed ? colors.primaryPressed : colors.primary },
-        ]}
-      >
-        <Text variant="bodyStrong" color="onPrimary">
-          New transfer
-        </Text>
-      </Pressable>
+      <Button label="New transfer" onPress={() => router.navigate('/transfer')} fullWidth />
     </View>
   );
 }
@@ -98,5 +94,4 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.md,
   },
-  button: { height: layout.minTouchTarget, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,8 +1,17 @@
 import {
+  Button,
+  Card,
   Icon,
+  IconButton,
   interactionStyle,
+  ListRow,
   layout,
+  MatchStatusChip,
+  ProgressBar,
   radii,
+  SegmentedControl,
+  ServiceBadge,
+  Switch,
   space,
   Text,
   ThemeProvider,
@@ -15,10 +24,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 const VARIANTS = Object.keys(typography) as TypographyVariant[];
+const noop = () => {};
 
 function Gallery({ onToggle }: { onToggle: () => void }) {
   const theme = useTheme();
   const { colors, name } = theme;
+  const [enabled, setEnabled] = useState(true);
+  const [segment, setSegment] = useState<'all' | 'review'>('all');
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content}>
@@ -50,6 +62,79 @@ function Gallery({ onToggle }: { onToggle: () => void }) {
           ICON
         </Text>
         <Icon name="home" size={24} />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          BUTTON
+        </Text>
+        <Button label="Button" onPress={noop} />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          ICON BUTTON
+        </Text>
+        <IconButton icon="x" accessibilityLabel="Close" onPress={noop} />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          CARD
+        </Text>
+        <Card>
+          <Text>Card</Text>
+        </Card>
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          LIST ROW
+        </Text>
+        <ListRow title="List row" subtitle="Subtitle" showChevron onPress={noop} />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          SWITCH
+        </Text>
+        <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel="Example switch" />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          SERVICE BADGE
+        </Text>
+        <ServiceBadge service="spotify" />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          MATCH STATUS CHIP
+        </Text>
+        <MatchStatusChip status="matched" />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          PROGRESS BAR
+        </Text>
+        <ProgressBar value={0.5} accessibilityLabel="Example progress" />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          SEGMENTED CONTROL
+        </Text>
+        <SegmentedControl
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'review', label: 'Review' },
+          ]}
+          value={segment}
+          onChange={setSegment}
+          accessibilityLabel="Example filter"
+        />
       </View>
     </ScrollView>
   );

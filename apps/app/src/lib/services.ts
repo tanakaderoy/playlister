@@ -1,7 +1,5 @@
 import type { ProviderId } from '@playlister/core';
-
-// TODO(#16): import `ServiceId` from `@playlister/ui` once it is exported.
-type ServiceId = 'spotify' | 'youtubeMusic' | 'appleMusic';
+import type { ServiceId } from '@playlister/ui';
 
 export const toServiceId = (p: ProviderId): ServiceId =>
   p === 'spotify' ? 'spotify' : p === 'youtube-music' ? 'youtubeMusic' : 'appleMusic';
