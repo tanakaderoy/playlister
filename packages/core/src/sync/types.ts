@@ -105,6 +105,19 @@ export interface SyncJob {
   consecutiveBackendFailures: number;
   error?: SyncErrorInfo;
   stats: { added: number; removed: number; unmatched: number; requests: number };
+  /**
+   * Every id this job has planned to add to its target. Those found in the target are the ones it
+   * added, also when the reply to a write was lost. Missing on jobs that were planned
+   * before it existed, which keep counting their successful writes.
+   */
+  plannedAdds?: string[];
+  /** How many entries the target had before this job wrote to it. */
+  targetSizeBefore?: number;
+  /**
+   * The playlist `plannedAdds` and `targetSizeBefore` are about; unset while it is to be created.
+   * They start over only when another existing playlist becomes the target.
+   */
+  countedTargetId?: string;
 
   /** D13: set by confirmReview(); planning never re-enters awaiting_review once true. */
   reviewDone?: boolean;
