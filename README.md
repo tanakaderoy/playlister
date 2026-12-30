@@ -16,7 +16,12 @@ Requirements: Node 22+, Corepack (`npm i -g corepack && corepack enable`).
 yarn install
 ```
 
-More setup instructions will land with the monorepo scaffold.
+Root scripts:
+
+- `yarn dev:web`: start the web app
+- `yarn dev:functions`: serve the Netlify functions locally
+- `yarn check`: lint, format check, typecheck and tests
+- `yarn format`: apply lint fixes and formatting
 
 ## License
 

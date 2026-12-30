@@ -10,6 +10,25 @@
   ],
   "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "postinstall": "lefthook install",
+    "dev:web": "yarn workspace @playlister/app web",
+    "dev:android": "yarn workspace @playlister/app android",
+    "dev:functions": "netlify dev --offline --port 8888",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "biome ci . && turbo run typecheck test",
+    "export:web": "turbo run export:web --filter=@playlister/app"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "lefthook": "2.3.3",
+    "netlify-cli": "27.33.0",
+    "turbo": "2.11.18",
+    "typescript": "6.0.3"
   }
 }
