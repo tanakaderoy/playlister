@@ -189,6 +189,30 @@ describe('scoreCandidate guards', () => {
   });
 });
 
+describe('scoreCandidate artist names', () => {
+  it.each([
+    ['Earth, Wind & Fire', ['Earth', 'Wind', 'Fire']],
+    ['Simon & Garfunkel', ['Simon', 'Garfunkel']],
+    ['Florence + The Machine', ['Florence', 'The Machine']],
+  ])('matches %s however it is split', (whole, parts) => {
+    const single = track({ artists: [whole] });
+    const split = track({ provider: 'apple-music', artists: parts });
+    expect(scoreCandidate(single, split).artist).toBe(1);
+    expect(scoreCandidate(split, single).artist).toBe(1);
+  });
+
+  it.each([['Earth, Wind & Fire'], ['Simon & Garfunkel']])(
+    'still rejects an unrelated cover of %s',
+    (artist) => {
+      const source = track({ artists: [artist] });
+      const cover = track({ artists: ['Pentatonix'] });
+      for (const result of [scoreCandidate(source, cover), scoreCandidate(cover, source)]) {
+        expect(confidenceFor(result.score, result.method)).toBe('none');
+      }
+    },
+  );
+});
+
 describe('confidenceFor', () => {
   it('uses the D2 thresholds', () => {
     expect(THRESHOLDS).toEqual({ high: 0.85, medium: 0.7 });

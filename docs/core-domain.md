@@ -255,6 +255,8 @@ remix or edit tag on both sides, and the core word sets differ → score capped 
 
 Number sets: the pure-digit words of the title, plus roman numerals i–x directly after `part`, `pt`, `vol`, `volume` or `chapter`, read as digits (`Pt. II` = `Part 2`). They are read after featured credits, neutral suffixes and YouTube noise are removed, but before untagged brackets are dropped. Inside brackets only a number following one of those words counts, so `(2019)` is ignored.
 
+Joined artist names: providers split credits differently (`Earth, Wind & Fire`), so `artistScore` also compares each side's normalized artists joined in order, without the words `and` and `the`, with the other side's joined string and with its individual artists. The primary-artist bonus applies when the joined strings are equal too.
+
 ISRC rule: if both sides have `isrc` and they are equal → `score = 1`, `method = 'isrc'` (no fuzzy scoring, penalties or caps).
 
 Thresholds:

@@ -47,6 +47,14 @@ export interface ScoreBreakdown {
   penalty: number;
 }
 
+/** All names as one string, the same however a provider split or spelled "&", "and" and "the". */
+const joinArtists = (names: string[]): string =>
+  names
+    .join(' ')
+    .split(' ')
+    .filter((word) => word !== 'and' && word !== 'the')
+    .join(' ');
+
 function titleScore(a: string, b: string): number {
   const sizes = [wordSet(a).size, wordSet(b).size];
   const smaller = Math.min(...sizes);
@@ -74,13 +82,19 @@ export function scoreCandidate(source: Track, candidate: Track): ScoreBreakdown 
   const candidateArtists = [
     ...new Set([...normalizeArtists(candidate.artists, candidate.provider), ...c.featured]),
   ];
+  // A band name such as "Earth, Wind & Fire" may be split on one side only, so compare it whole too.
+  const sourceJoined = joinArtists(sourceArtists);
+  const candidateJoined = joinArtists(normalizeArtists(candidate.artists, candidate.provider));
   const similarity = Math.max(
-    0,
+    dice(sourceJoined, candidateJoined),
+    ...sourceArtists.map((x) => dice(x, candidateJoined)),
+    ...candidateArtists.map((y) => dice(sourceJoined, y)),
     ...sourceArtists.flatMap((x) => candidateArtists.map((y) => dice(x, y))),
   );
   const samePrimary =
-    sourceArtists[0] !== undefined && sourceArtists[0] === candidateArtists[0] ? 0.1 : 0;
-  const artist = Math.min(1, similarity + samePrimary);
+    (sourceArtists[0] !== undefined && sourceArtists[0] === candidateArtists[0]) ||
+    (sourceJoined !== '' && sourceJoined === candidateJoined);
+  const artist = Math.min(1, similarity + (samePrimary ? 0.1 : 0));
 
   const duration = durationScore(source.durationMs, candidate.durationMs);
   const sameVersion = sameSet(s.tags, c.tags) && sameSet(s.numbers, c.numbers);
