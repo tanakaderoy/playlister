@@ -1,5 +1,7 @@
 export * from './errors';
+export * from './match/matcher';
 export * from './match/normalize';
+export * from './match/score';
 export type * from './match/types';
 export type * from './model';
 export type * from './providers/types';
