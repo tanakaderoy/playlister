@@ -1,4 +1,11 @@
-import type { MatchResult, ProviderId, ReviewDecision, SyncJob, Track } from '@playlister/core';
+import {
+  isLocalFile,
+  type MatchResult,
+  type ProviderId,
+  type ReviewDecision,
+  type SyncJob,
+  type Track,
+} from '@playlister/core';
 import {
   type MatchCandidate,
   type MatchReviewRowProps,
@@ -7,6 +14,7 @@ import {
 } from '@playlister/ui';
 import { toServiceId } from '../../lib/services';
 import type { Decisions } from '../../state/review';
+import { serviceName } from '../job/phaseLabels';
 
 /** D11 */
 const MAX_ALTERNATIVES = 3;
@@ -65,6 +73,14 @@ export function reviewItems(job: SyncJob): ReviewItems {
 }
 
 export const artistsOf = (track: Track) => track.artists.join(', ');
+
+/** The second line of a track's row: who it is by, or why it could not be copied. */
+export function subtitleOf({ source, match }: ReviewItem): string {
+  if (match?.reason !== 'unplayable') return artistsOf(source);
+  return isLocalFile(source)
+    ? 'Local file'
+    : `No longer available in ${serviceName(source.provider)}`;
+}
 
 /** A cached match carries only the id of its track, so there is no title to show. */
 const isFromCache = (track: Track) => track.title === '';

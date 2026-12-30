@@ -11,6 +11,7 @@ import {
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Mark } from '../brand/Mark';
 import { NAV_ITEMS } from './tabs';
 
 const NAV_ITEM_HEIGHT = 44;
@@ -36,13 +37,7 @@ export function Sidebar() {
       ]}
     >
       <View style={styles.brand}>
-        <View style={styles.mark} aria-hidden>
-          <View
-            style={[styles.square, styles.squareBack, { backgroundColor: colors.primarySoft }]}
-          />
-          <View style={[styles.square, styles.squareFront, { backgroundColor: colors.primary }]} />
-        </View>
-        <Text variant="headline">Playlister</Text>
+        <Mark wordmark />
       </View>
 
       <View style={styles.items}>
@@ -81,11 +76,7 @@ export function Sidebar() {
 
 const styles = StyleSheet.create({
   root: { paddingRight: space.md, borderRightWidth: layout.borderWidth, gap: space.xl },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
-  mark: { width: space.xl, height: space.xl },
-  square: { position: 'absolute', width: space.lg, height: space.lg, borderRadius: radii.sm },
-  squareBack: { top: space.none, left: space.none },
-  squareFront: { bottom: space.none, right: space.none },
+  brand: { paddingHorizontal: space.md },
   items: { flex: 1, gap: space.xs },
   item: {
     height: NAV_ITEM_HEIGHT,

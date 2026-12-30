@@ -1,3 +1,4 @@
+import { hasPositionalId } from '../dedupe';
 import type { ProviderId, Track } from '../model';
 import type { TrackQuery } from '../providers/types';
 import { confidenceFor, scoreCandidate, THRESHOLDS } from './score';
@@ -15,6 +16,14 @@ export function toTrackQuery(t: Track): TrackQuery {
     isrc: t.isrc,
     sourceProvider: t.provider,
   };
+}
+
+/**
+ * The key of a track in the match cache. A positional id would hand one file's match to whatever
+ * takes its place, so such a track is remembered by what it is.
+ */
+export function matchCacheKey(t: Track): string {
+  return hasPositionalId(t) ? `file:${JSON.stringify([t.title, t.artists, t.durationMs])}` : t.id;
 }
 
 /** Returns a MatchResult from a cache entry, or null if the entry must not be reused. */

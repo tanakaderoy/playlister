@@ -103,7 +103,7 @@ describe('dedupeSource', () => {
   it('keeps first occurrences and sets unplayable tracks aside', () => {
     const a = track('a');
     const b = track('b', { isrc: 'USABC1234567' });
-    const c = track('c', { playable: false });
+    const c = track('c', { playable: false, artists: ['Unknown Artist'] });
     const reissue = track('b2', { isrc: 'USABC1234567' });
     expect(dedupeSource([a, b, a, c, reissue])).toEqual({
       unique: [a, b],
@@ -112,16 +112,40 @@ describe('dedupeSource', () => {
     });
   });
 
-  it('lists every unplayable occurrence in order without counting it as dropped', () => {
-    const c = track('c', { playable: false });
-    const d = track('d', { playable: false });
+  it('lists every unsearchable occurrence in order without counting it as dropped', () => {
+    const c = track('c', { playable: false, artists: ['Unknown Artist'] });
+    const d = track('d', { playable: false, title: ' ' });
     expect(dedupeSource([d, c, d])).toEqual({ unique: [], unplayable: [d, c, d], dropped: 0 });
   });
 
   it('keeps a playable track that follows an unplayable one with the same ISRC', () => {
     const gone = track('a', { isrc: 'USABC1234567', playable: false });
     const here = track('b', { isrc: 'USABC1234567' });
-    expect(dedupeSource([gone, here]).unique).toEqual([here]);
+    expect(dedupeSource([gone, here])).toEqual({ unique: [here], unplayable: [], dropped: 1 });
+  });
+
+  it('keeps the playable track that comes before an unplayable one with the same ISRC', () => {
+    const here = track('a', { isrc: 'USABC1234567' });
+    const gone = track('b', { isrc: 'USABC1234567', playable: false });
+    expect(dedupeSource([here, gone])).toEqual({ unique: [here], unplayable: [], dropped: 1 });
+  });
+
+  it('keeps the playable track at its own place', () => {
+    const gone = track('a', { isrc: 'USABC1234567', playable: false });
+    const between = track('c');
+    const here = track('b', { isrc: 'USABC1234567' });
+    expect(dedupeSource([gone, between, here]).unique).toEqual([between, here]);
+  });
+
+  it.each([
+    ['a title and an artist', {}, true],
+    ['an ISRC only', { title: '', artists: ['Unknown Artist'], isrc: 'USABC1234567' }, true],
+    ['no artist', { artists: ['Unknown Artist'] }, false],
+    ['no title', { title: '' }, false],
+  ])('looks for an unplayable track with %s: %s', (_, extra, searched) => {
+    const gone = track('local:0', { ...extra, playable: false });
+    expect(dedupeSource([gone]).unique).toEqual(searched ? [gone] : []);
+    expect(dedupeSource([gone]).unplayable).toEqual(searched ? [] : [gone]);
   });
 
   it('keeps tracks without ISRC that differ only by id', () => {

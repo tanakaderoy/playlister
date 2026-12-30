@@ -323,7 +323,8 @@ export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boo
 // the extra occurrences (entries to remove), by ascending position
 ```
 
-- **Source**: set non-`playable` tracks aside in `unplayable` (reported as unmatched with reason `unplayable`), then keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums). `dropped` counts the playable duplicates removed.
+- **Source**: keep the first occurrence per `identityKey` (ISRC-equal tracks on Spotify are the same recording on different albums); of a playable and an unplayable track with one key, keep the playable one. `dropped` counts the duplicates removed.
+- **Unplayable source tracks** (greyed out, removed, local files) are matched like any other (§7, "Unplayable tracks"). Only those with nothing to search for — no ISRC, and no title or no artist other than `Unknown Artist` — are set aside in `unplayable` and reported as unmatched with reason `unplayable`.
 - **`softKey` core**: from `parseStrictTitle`, which drops only the neutral suffixes (remaster, radio edit, clean/explicit, …) and featured credits and keeps all other bracketed text, so `(Part 1)`/`(Part 2)`, `(Reprise)` or `(Club Mix)` stay distinct. Featured artists are part of the key. Durations on either side of a bucket edge are not matched, which only misses a duplicate.
 - **Target hard duplicates** (only when `options.removeDuplicates` is on; default **off**): group entries by `track.id`; keep the lowest `position`; every other occurrence is returned. Empty ids never match.
 - **Target soft duplicates** (setting `aggressiveDedupe`, default **off**): additionally group the survivors by `isrc` (Spotify), then by `softKey`; keep lowest position. Both soft passes skip unplayable entries, so one is never kept in place of a playable track. The `softKey` pass also skips entries without a duration.
@@ -372,7 +373,7 @@ export function buildSyncPlan(input: {
 }): SyncPlan;
 ```
 
-Rules: a target id is "present" if any target entry has that `track.id`, or if a playable entry is another release of the same recording (`recordingLookup`, compared with both the match and the source track): the same ISRC, or the same strict title, credited artists and length within 3 s. Tracks that the job itself added only count by id. Two source tracks matching the same target id add it once. `flagged` leaves out manual matches, and cached ones whose target is already present (they were shown in an earlier sync). A soft duplicate that a source track matches is never removed completely, or the next sync would add it again. Known limit: a second interruption while restoring can put a restored track in a slightly wrong place; no track is lost. Mode is **merge** only: tracks in the target that are not in the source are never removed (mirror mode is a future option).
+Rules: a target id is "present" if any target entry has that `track.id`, or if a playable entry is another release of the same recording (`recordingLookup`, compared with both the match and the source track): the same ISRC, or the same strict title, credited artists and length within 3 s. An unplayable source track that nothing was found for also counts as already present if the target holds another release of it. An unplayable source track of which the source also has a playable release is the same song and adds nothing. Tracks that the job itself added only count by id. Two source tracks matching the same target id add it once. `flagged` leaves out manual matches, and cached ones whose target is already present (they were shown in an earlier sync). A soft duplicate that a source track matches is never removed completely, or the next sync would add it again. Known limit: a second interruption while restoring can put a restored track in a slightly wrong place; no track is lost. Mode is **merge** only: tracks in the target that are not in the source are never removed (mirror mode is a future option).
 
 Playlist links:
 
@@ -480,11 +481,17 @@ Phase details (each `step()` = one bounded network batch, then persist):
 | `resolving_target` | a chosen playlist → verify via `getPlaylist`, `failed` if gone. Otherwise link lookup → verify via `isInLibrary` and `getPlaylist`; else `findPlaylistsByName`; 0 → `create=true`; 1 → use; >1 → pick max `trackCount` (UI may override before start) | `reading_source` |
 | `reading_source` | `getEntries(source, sourceCursor)`; append | when `next === null`: dedupe source, fill `matchQueue` |
 | `reading_target` | `getEntries(target, targetCursor)` | when done |
-| `matching` | nothing to do within one service: `reading_source` already used each track as its own match; otherwise take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step; a cached `medium` match that is not in the target yet is searched again, so that review can show it); `searchBatch`; score; re-queue `remaining` | queue empty |
+| `matching` | within one service only unplayable tracks are queued, because `reading_source` used each playable track as its own match. Take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step; a cached `medium` match that is not in the target yet is searched again, so that review can show it); `searchBatch`; score; re-queue `remaining` | queue empty |
 | `planning` | pure `buildSyncPlan` | review or `removing` |
 | `removing` | ≤ `maxRemoveBatch` from `toRemove`, then Spotify `reinserts` one per step | cursors at end |
 | `adding` | if `target.create`: `createPlaylist({ name, initialTrackIds: first batch on InnerTube })`, persist `playlistId` + link **immediately**; then `addTracks` ≤ `maxAddBatch` | `addCursor === toAdd.length` |
 | `verifying` | re-read target (one page per step) and compute missing = `toAdd` − present; if non-empty, wait 5 s and read it all once more; if still non-empty and this is the first retry, set `toAdd = missing`, `addCursor = 0`, go back to `adding` once | `completed` |
+
+Unplayable tracks (`playable: false` in the source), between any two services:
+- They are searched and scored with the normal thresholds, and a `medium` match is reviewed like any other. Within one service the track itself is never a candidate (the engine filters it out, and Spotify search leaves it out so that its fallback queries still run).
+- Without a match the result has `reason: 'unplayable'`: no review, not cached, and nothing is added. A greyed-out track is never added to the target.
+- Spotify gives local files and removed items no id, so theirs is made from the position (`local:<n>`, `unavailable:<n>`). The match cache keys them by title, artists and duration (`matchCacheKey`), so that a later sync reuses the match and the user's review choice for the same file.
+- The result screen, the review list and the export tell a local file from a track that is no longer available (`NotFoundRow.reason`: `local_file` / `unavailable`).
 
 Idempotency guards:
 - Before `createPlaylist`, call `findPlaylistsByName` again; if one now exists that is not in `target.sameNameIds`, use it (protects against crash after create but before persist). Playlists that had the name before the job started are left alone, because the user chose a new playlist.

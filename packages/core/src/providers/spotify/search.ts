@@ -39,24 +39,31 @@ function truncate(s: string, max: number): string {
 }
 
 export function createSpotifySearch(get: SpotifyGet): MusicProvider['searchBatch'] {
-  async function search(q: string, limit: number, signal?: AbortSignal): Promise<Track[]> {
+  async function search(
+    q: string,
+    limit: number,
+    own: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<Track[]> {
     const data = await get<SearchResponse>(
       `/search?type=track&limit=${limit}&q=${encodeURIComponent(q)}`,
       signal,
     );
     return (data.tracks?.items ?? [])
       .flatMap((item) => (item?.id ? [mapSpotifyTrack({ ...item, id: item.id })] : []))
-      .filter((track) => track.playable);
+      .filter((track) => track.playable && track.id !== own);
   }
 
   async function candidatesFor(query: TrackQuery, signal?: AbortSignal): Promise<Track[]> {
     const isrc = query.isrc?.toUpperCase();
+    const sourceProvider = query.sourceProvider ?? 'spotify';
+    // A Spotify track is only searched for in Spotify to find another release of it.
+    const own = sourceProvider === 'spotify' ? query.key : undefined;
     if (isrc) {
-      const found = await search(`isrc:${isrc}`, MAX_CANDIDATES, signal);
+      const found = await search(`isrc:${isrc}`, MAX_CANDIDATES, own, signal);
       if (found.some((track) => track.isrc === isrc)) return found.slice(0, MAX_CANDIDATES);
     }
 
-    const sourceProvider = query.sourceProvider ?? 'spotify';
     const source: Track = {
       id: query.key,
       provider: sourceProvider,
@@ -73,7 +80,7 @@ export function createSpotifySearch(get: SpotifyGet): MusicProvider['searchBatch
 
     const scores = new Map<string, { track: Track; score: number }>();
     const collect = async (q: string) => {
-      for (const track of await search(q, 10, signal)) {
+      for (const track of await search(q, 10, own, signal)) {
         scores.set(track.id, { track, score: scoreCandidate(source, track).score });
       }
     };
