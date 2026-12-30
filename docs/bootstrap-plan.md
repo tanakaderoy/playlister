@@ -1,10 +1,10 @@
 # Playlister — bootstrap plan
 
 ## Context
-Empty folder `~/playlister`. Goal: a free, TypeScript app (website + Android APK) that copies playlists between YouTube Music, Spotify and Apple Music; if the target playlist exists, update it and dedupe instead of duplicating. Work is split across subagents (designer, PM, tech lead, then engineers) whose output is detailed enough that cheaper Sonnet agents can execute tickets step by step.
+Goal: a free, TypeScript app (website + Android APK) that copies playlists between YouTube Music, Spotify and Apple Music; if the target playlist exists, update it and dedupe instead of duplicating. Work is split across subagents (designer, PM, tech lead, then engineers) whose output is detailed enough that cheaper Sonnet agents can execute tickets step by step.
 
 Decisions made:
-- **Public GitHub repo** `tanakaderoy/playlister` (unlimited free Actions minutes). `gh` is already authed.
+- **Public GitHub repo** `tanakaderoy/playlister` (unlimited free Actions minutes).
 - **Expo (managed) + expo-router + react-native-web**; web exported statically to **Netlify**; APK built in **GitHub Actions** via `expo prebuild` + Gradle (no EAS), attached to GitHub Releases.
 - **Apple Music = source only** this iteration, via the unofficial web-player token (read public playlist share links). Writes to Apple Music are out of scope; provider interface leaves room for it.
 
@@ -56,8 +56,8 @@ Run **Tech Lead** and **Designer** in parallel (Opus, background), then **PM** o
 1. **Spotify**: create app at developer.spotify.com → client ID, add redirect URIs (Netlify URL + `playlister://` scheme), allowlist your account.
 2. **Google Cloud**: project, enable YouTube Data API v3, OAuth consent screen (testing mode, add yourself), Web + Android OAuth clients.
 3. **Netlify**: create a site (no auto-builds), give me a personal access token + site ID to store as GitHub secrets `NETLIFY_AUTH_TOKEN`/`NETLIFY_SITE_ID`; set function env vars (`GOOGLE_CLIENT_SECRET`, etc.) in Netlify UI.
-4. **Android signing**: I can generate a keystore locally with `keytool` (Java is installed); you add it base64 + passwords as GitHub Actions secrets (or I do via `gh secret set` with your OK).
-Only install needed: Yarn via Corepack (`npm i -g corepack && corepack enable`) — I can run this. git, gh, node, java already present.
+4. **Android signing**: done. The keystore lives in the `ANDROID_*` GitHub Actions secrets and must never be regenerated.
+Toolchain: Node 24 and Yarn 4 via Corepack (`corepack enable`).
 
 ## Verification
 - Phase 0: repo visible on GitHub, labels/milestones exist (`gh label list`, `gh api repos/:owner/:repo/milestones`).
@@ -68,9 +68,17 @@ Only install needed: Yarn via Corepack (`npm i -g corepack && corepack enable`) 
 - [x] Phase 0 — repo, Yarn 4, labels, milestones (2026-12-29)
 - [x] Phase 1a — Tech Lead (PR #2) + Designer (PR #1) docs
 - [x] Phase 1b — PM roadmap (PR #65) + issues #3–#64 (M0 #3–#29, M1 #30–#46, M2 #47–#58, M3 #59–#64)
-- [ ] Checkpoint: user reviews PRs #1, #2, #65 → squash-merge with gitmoji titles
-- [ ] Phase 2 — engineers: wave 1 #3 · wave 2 #4 #14 #26 · wave 3 #5 #6 #10 #11 #15 #16 #23 #29
+- [x] Checkpoint: PRs #1, #2, #65 approved and merged (2026-12-30). Duplicate removal is now opt-in and interruption-safe (roadmap D4, D24)
+- [x] `main` is protected: changes go through PRs
 - [x] Human setup: GCP project `playlister-54e276` (YouTube API on), Netlify site `playlister-app`, Spotify app; repo vars `NETLIFY_SITE_ID`, `EXPO_PUBLIC_SPOTIFY_CLIENT_ID`
 - [x] Human setup: `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`, Android keystore secrets, `WEB_ORIGIN` variable
 - [ ] Human setup: Google OAuth client (#47, M2), required CI check (#29)
-- [ ] Phase 2 — engineering
+- [ ] Human setup, M1: confirm the Spotify allowlist; provide a public Apple Music `pl.u-…` link (#35)
+- [ ] Phase 2 — engineering, M0:
+  - [ ] Wave 1: #3
+  - [ ] Wave 2: #4, #14, #26
+  - [ ] Wave 3: #5, #6, #10, #11, #15, #16, #23, #29
+  - [ ] Wave 4: #7, #8, #17, #18, #19, #20, #24, #25, #28
+  - [ ] Wave 5: #9, #21, #22, #27
+  - [ ] Wave 6: #12
+  - [ ] Wave 7: #13
