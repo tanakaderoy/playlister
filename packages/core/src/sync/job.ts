@@ -1,0 +1,100 @@
+import { ProviderError } from '../errors';
+import type { Playlist, ProviderId } from '../model';
+import type { MusicProvider } from '../providers/types';
+import { newId } from '../util/ids';
+import type { PlaylistLink, SyncJob, SyncOptions, SyncPhase, SyncTarget } from './types';
+
+export interface CreateJobInput {
+  id?: string;
+  now: number;
+  source: SyncJob['source'];
+  target: SyncTarget;
+  options: SyncOptions;
+  ytBackend?: 'innertube' | 'data-api';
+  linkId?: string;
+}
+
+export function createJob(input: CreateJobInput): SyncJob {
+  const { id, now, source, target, options, ytBackend, linkId } = input;
+  return {
+    v: 1,
+    id: id ?? newId(now),
+    createdAt: now,
+    updatedAt: now,
+    phase: 'resolving_target',
+    source: { ...source },
+    target: { ...target },
+    options: { ...options },
+    ytBackend,
+    linkId,
+    sourceCursor: null,
+    sourceTracks: [],
+    targetCursor: null,
+    targetEntries: [],
+    matchQueue: [],
+    matches: {},
+    removeCursor: 0,
+    reinsertCursor: 0,
+    addCursor: 0,
+    consecutiveBackendFailures: 0,
+    stats: { added: 0, removed: 0, unmatched: 0, requests: 0 },
+  };
+}
+
+export const ACTIVE_PHASES: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
+  'resolving_target',
+  'reading_source',
+  'reading_target',
+  'matching',
+  'planning',
+  'removing',
+  'adding',
+  'verifying',
+]);
+
+export function isRunnable(job: SyncJob): boolean {
+  return ACTIVE_PHASES.has(job.phase);
+}
+
+/** D22: within one service, the source playlist is never its own target. */
+export function isSourcePlaylist(
+  source: { provider: ProviderId; playlistId: string },
+  targetProvider: ProviderId,
+  playlistId: string,
+): boolean {
+  return source.provider === targetProvider && source.playlistId === playlistId;
+}
+
+/** The first linked target playlist that still exists and the owned playlists with the source's name. */
+export async function findExistingTarget(args: {
+  links: PlaylistLink[];
+  source: { provider: ProviderId; playlistId: string; name: string };
+  target: Pick<MusicProvider, 'id' | 'getPlaylist' | 'findPlaylistsByName'>;
+  signal?: AbortSignal;
+}): Promise<{ linked?: { link: PlaylistLink; playlist: Playlist }; byName: Playlist[] }> {
+  const { links, source, target, signal } = args;
+  const eligible = (id: string) => !isSourcePlaylist(source, target.id, id);
+
+  const candidates = links.filter(
+    (l) =>
+      l.source.provider === source.provider &&
+      l.source.playlistId === source.playlistId &&
+      l.target.provider === target.id &&
+      eligible(l.target.playlistId),
+  );
+  let linked: { link: PlaylistLink; playlist: Playlist } | undefined;
+  for (const link of candidates) {
+    try {
+      const ref = { provider: target.id, id: link.target.playlistId };
+      linked = { link, playlist: await target.getPlaylist(ref, signal) };
+      break;
+    } catch (e) {
+      if (!(e instanceof ProviderError && e.code === 'not_found')) throw e;
+    }
+  }
+
+  const byName = (await target.findPlaylistsByName(source.name, signal))
+    .filter((playlist) => eligible(playlist.id))
+    .sort((a, b) => (b.trackCount ?? 0) - (a.trackCount ?? 0));
+  return { linked, byName };
+}

@@ -339,6 +339,8 @@ export interface SyncTarget {
   create: boolean;
   /** How it was resolved. */
   resolvedBy?: 'link' | 'name' | 'created' | 'user';
+  /** With `create`: playlists that already had this name; the create guard ignores them. */
+  sameNameIds?: string[];
 }
 
 export interface SyncPlan {
@@ -470,15 +472,15 @@ Phase details (each `step()` = one bounded network batch, then persist):
 | `resolving_target` | link lookup → verify via `getPlaylist`; else `findPlaylistsByName`; 0 → `create=true`; 1 → use; >1 → pick max `trackCount` (UI may override before start) | `reading_source` |
 | `reading_source` | `getEntries(source, sourceCursor)`; append | when `next === null`: dedupe source, fill `matchQueue` |
 | `reading_target` | `getEntries(target, targetCursor)` | when done |
-| `matching` | take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step); `searchBatch`; score; re-queue `remaining` | queue empty |
+| `matching` | take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step; a cached `medium` match that is not in the target yet is searched again, so that review can show it); `searchBatch`; score; re-queue `remaining` | queue empty |
 | `planning` | pure `buildSyncPlan` | review or `removing` |
 | `removing` | ≤ `maxRemoveBatch` from `toRemove`, then Spotify `reinserts` one per step | cursors at end |
 | `adding` | if `target.create`: `createPlaylist({ name, initialTrackIds: first batch on InnerTube })`, persist `playlistId` + link **immediately**; then `addTracks` ≤ `maxAddBatch` | `addCursor === toAdd.length` |
 | `verifying` | re-read target (all pages) and compute missing = `toAdd` − present; if non-empty and this is the first verify, set `toAdd = missing`, `addCursor = 0`, go back to `adding` once | `completed` |
 
 Idempotency guards:
-- Before `createPlaylist`, call `findPlaylistsByName` again; if one now exists, use it (protects against crash after create but before persist).
-- On resume into `adding`/`removing` after an app restart, or after a `network`, `timeout` or `upstream_error` failure (not after a plain pause), re-run `reading_target` first and rebuild the plan from the stored matches.
+- Before `createPlaylist`, call `findPlaylistsByName` again; if one now exists that is not in `target.sameNameIds`, use it (protects against crash after create but before persist). Playlists that had the name before the job started are left alone, because the user chose a new playlist.
+- On every resume into `adding`/`removing`, also after a plain pause (it can cut off a request the service already applied), re-run `reading_target` first and rebuild the plan from the stored matches. If the playlist isn't created yet, the create guard does this job instead.
 
 Reinsert safety (Spotify): removing one duplicate deletes every occurrence of a track, so an interruption before the reinsert could lose it.
 - When a plan is stored, set `pendingReinserts = plan.reinserts`. `runJob` persists this before any DELETE. Drop each entry only after its reinsert succeeds.
