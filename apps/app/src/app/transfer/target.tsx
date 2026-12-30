@@ -27,7 +27,7 @@ export default function TargetServiceScreen() {
     const same = draft.sourceProvider === 'spotify';
     return {
       provider,
-      subtitle: same ? 'Copy or merge into another Spotify playlist' : undefined,
+      subtitle: same ? 'Copy or merge within Spotify' : undefined,
     };
   });
 
