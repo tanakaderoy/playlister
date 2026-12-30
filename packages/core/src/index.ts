@@ -1,3 +1,6 @@
+export * from './api/client';
+export * from './api/types';
+export * from './dedupe';
 export * from './errors';
 export * from './match/normalize';
 export type * from './match/types';

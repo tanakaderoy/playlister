@@ -1,0 +1,21 @@
+{
+  "name": "@playlister/functions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "yarn run -T biome check .",
+    "typecheck": "yarn run -T tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@playlister/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@netlify/functions": "7.1.1",
+    "@types/node": "24.19.5",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
