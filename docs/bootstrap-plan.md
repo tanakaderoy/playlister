@@ -76,11 +76,10 @@ Toolchain: Node 24 and Yarn 4 via Corepack (`corepack enable`).
 - [ ] Human setup: Google OAuth client (#47, M2)
 - [x] Human setup, M1: Spotify allowlist confirmed
 - [ ] Human setup, M1: provide a public Apple Music `pl.u-…` link (#35)
-- [ ] Phase 2 — engineering, M0:
-  - [x] Wave 1: #3
-  - [x] Wave 2: #4, #14, #26
-  - [x] Wave 3: #5, #6, #10, #11, #15, #16, #23, #29
-  - [x] Wave 4: #7, #8, #17, #18, #19, #20, #24, #25, #28 (first APK build still to be confirmed)
-  - [ ] Wave 5: done #9, #21, #27 · in progress #22
-  - [ ] Wave 6: in progress #12
-  - [ ] Wave 7: #13
+- [x] Phase 2 — engineering, M0 (#3–#29), complete 2026-12-30. Signed APKs build in GitHub Actions
+- [ ] Phase 2 — engineering, M1:
+  - [x] Services: #30, #31, #32, #33, #34, #35 (Spotify sign-in still to be tried with a real account)
+  - [x] Re-sync coverage: #45
+  - [ ] In progress: #36, #37
+  - [ ] Next: #38 and #42, then #39, #40, #43, #44, #41
+  - [ ] Manual end-to-end test: #46
