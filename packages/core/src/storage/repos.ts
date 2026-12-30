@@ -138,6 +138,21 @@ export const TERMINAL_PHASES: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
   'cancelled',
 ]);
 
+/**
+ * The jobs index is read and then written, so two changes at once could drop an entry. Shared by
+ * every repo on a store: the app and the runner each make their own.
+ */
+const indexQueues = new WeakMap<KeyValueStore, Promise<unknown>>();
+
+function changeIndex(store: KeyValueStore, change: () => Promise<void>): Promise<void> {
+  const result = (indexQueues.get(store) ?? Promise.resolve()).then(change);
+  indexQueues.set(
+    store,
+    result.catch(() => {}),
+  );
+  return result;
+}
+
 export function createJobsRepo(store: KeyValueStore) {
   const ids = () => readArray<string>(store, JOBS_INDEX_KEY);
 
@@ -148,12 +163,14 @@ export function createJobsRepo(store: KeyValueStore) {
 
   async function remove(id: string): Promise<void> {
     await store.remove(jobKey(id));
-    const index = await ids();
-    await writeJson(
-      store,
-      JOBS_INDEX_KEY,
-      index.filter((other) => other !== id),
-    );
+    await changeIndex(store, async () => {
+      const index = await ids();
+      await writeJson(
+        store,
+        JOBS_INDEX_KEY,
+        index.filter((other) => other !== id),
+      );
+    });
   }
 
   async function list(): Promise<SyncJob[]> {
@@ -164,8 +181,10 @@ export function createJobsRepo(store: KeyValueStore) {
   return {
     async save(job: SyncJob): Promise<void> {
       await writeJson(store, jobKey(job.id), job);
-      const index = await ids();
-      if (!index.includes(job.id)) await writeJson(store, JOBS_INDEX_KEY, [...index, job.id]);
+      await changeIndex(store, async () => {
+        const index = await ids();
+        if (!index.includes(job.id)) await writeJson(store, JOBS_INDEX_KEY, [...index, job.id]);
+      });
     },
     get,
     remove,
@@ -178,9 +197,9 @@ export function createJobsRepo(store: KeyValueStore) {
     async prune(now: number, maxAgeMs = PRUNE_AGE_MS): Promise<number> {
       const stale = (await list()).filter(
         (job) =>
-          (TERMINAL_PHASES.has(job.phase) ||
-            // Unconfirmed reinserts are the only record of tracks missing from the target (D24).
-            (job.phase === 'failed' && !job.pendingReinserts?.length)) &&
+          (TERMINAL_PHASES.has(job.phase) || job.phase === 'failed') &&
+          // Unconfirmed reinserts are the only record of tracks missing from the target (D24).
+          !job.pendingReinserts?.length &&
           job.updatedAt < now - maxAgeMs,
       );
       // One at a time: each removal rewrites the shared index.

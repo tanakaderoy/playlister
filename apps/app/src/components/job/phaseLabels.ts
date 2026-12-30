@@ -25,6 +25,11 @@ export function errorMessage(job: SyncJob): string | undefined {
   }
 }
 
+/** The job stopped for a reason that only its details can tell. */
+export const hasUnknownError = (job: SyncJob) =>
+  (job.phase === 'failed' && errorMessage(job) === UNKNOWN_ERROR) ||
+  (job.phase === 'paused' && job.error?.code === 'upstream_error');
+
 export interface JobNotice {
   tone: 'info' | 'warning';
   title: string;

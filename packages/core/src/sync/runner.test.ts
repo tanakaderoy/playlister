@@ -429,6 +429,30 @@ describe('network retries', () => {
   });
 });
 
+describe('back online', () => {
+  it('runs a job paused by the network without waiting out its delay', async () => {
+    const w = world();
+    await w.add();
+    const search = vi.spyOn(w.target, 'searchBatch').mockRejectedValue(network());
+    const runner = w.runner();
+    await runner.start('job');
+    search.mockRestore();
+    await runner.retryOffline();
+    await vi.waitFor(async () => expect((await w.get()).phase).toBe('completed'));
+  });
+
+  it('leaves alone a job that the user paused, and one paused for another reason', async () => {
+    const w = world();
+    const error = { code: 'network' as const, message: 'offline', at: w.clock.now };
+    await w.add('held', { phase: 'paused', resumePhase: 'resolving_target', error });
+    await w.add('other', { phase: 'paused', resumePhase: 'resolving_target' });
+    await w.store.set('runner:hold:held', 'user');
+    await w.runner().retryOffline();
+    expect((await w.get('held')).phase).toBe('paused');
+    expect((await w.get('other')).phase).toBe('paused');
+  });
+});
+
 describe('failures around the run', () => {
   it('ignores a keep-awake that rejects', async () => {
     const w = world();

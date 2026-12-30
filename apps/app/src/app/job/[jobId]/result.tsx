@@ -30,6 +30,7 @@ import {
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Platform, Share, StyleSheet, View } from 'react-native';
+import { showError } from '../../../components/errors/showError';
 import { serviceName } from '../../../components/job/phaseLabels';
 import { copyText, downloadCsv } from '../../../lib/exportFile';
 import { playlistUrl } from '../../../lib/services';
@@ -96,7 +97,7 @@ function Summary({ job, onBack }: { job: SyncJob; onBack: () => void }) {
   const copied = summary.added + summary.alreadyPresent + summary.sameSong;
   const perfect = summary.notFound === 0 && summary.notAdded === 0 && copied > 0;
 
-  const failed = (message: string) => () => toast.show({ message, tone: 'danger' });
+  const failed = (message: string) => (error: unknown) => showError(error, toast, { message });
 
   /** Closes the menu first. Called from a press, which browsers require for these APIs. */
   const choose = (action: () => Promise<unknown>, message: string) => () => {

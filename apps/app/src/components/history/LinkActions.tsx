@@ -1,27 +1,19 @@
 import { type PlaylistLink, ProviderError } from '@playlister/core';
 import { Button, space, useToast } from '@playlister/ui';
-import { useNavigation, useRouter } from 'expo-router';
+import { useNavigation, usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getProvider } from '../../sync/providers';
 import { useSyncAgain } from '../../sync/useSyncAgain';
 import { prefillDraft } from '../../transfer/draft';
 import { signedInCall } from '../../transfer/usePlaylists';
+import { showError } from '../errors/showError';
 import { serviceName } from '../job/phaseLabels';
-
-function loadError(link: PlaylistLink, error: unknown): string {
-  const service = serviceName(link.source.provider);
-  const code = error instanceof ProviderError ? error.code : undefined;
-  if (code === 'auth_invalid' || code === 'auth_expired') {
-    return `Connect ${service} again to change the target.`;
-  }
-  if (code === 'not_found') return `Couldn't find "${link.name}" on ${service} any more.`;
-  return `Couldn't load "${link.name}" from ${service}. Try again.`;
-}
 
 /** Opens the wizard at the destination step, with this link's source. */
 function useChangeTarget(link: PlaylistLink) {
   const router = useRouter();
+  const pathname = usePathname();
   const navigation = useNavigation();
   const toast = useToast();
   const [loading, setLoading] = useState(false);
@@ -53,7 +45,17 @@ function useChangeTarget(link: PlaylistLink) {
       router.push('/transfer/destination');
     } catch (error) {
       console.warn('Could not load the source playlist.', error);
-      toast.show({ message: loadError(link, error), tone: 'danger' });
+      const service = serviceName(provider);
+      if (error instanceof ProviderError && error.code === 'not_found') {
+        const message = `Couldn't find "${link.name}" on ${service} any more.`;
+        toast.show({ message, tone: 'danger' });
+      } else {
+        showError(error, toast, {
+          message: `Couldn't load "${link.name}" from ${service}. Try again.`,
+          signIn: () => `Connect ${service} again to change the target.`,
+          returnTo: pathname,
+        });
+      }
     } finally {
       if (mounted.current) setLoading(false);
     }

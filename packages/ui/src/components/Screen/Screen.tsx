@@ -29,6 +29,7 @@ export interface ScreenProps {
   children: ReactNode;
   scroll?: boolean; // default true (ScrollView); false for FlatList screens
   width?: 'content' | 'wide'; // max width layout.contentMaxWidth (720) or wideMaxWidth (1120)
+  banner?: ReactNode; // pinned under the header, as wide as the content
   bottomBar?: ReactNode; // sticky primary action area: buttons, or a <BottomBar>
   testID?: string;
 }
@@ -39,6 +40,7 @@ export function Screen({
   children,
   scroll = true,
   width = 'content',
+  banner,
   bottomBar,
   testID,
 }: ScreenProps) {
@@ -67,6 +69,7 @@ export function Screen({
     setScrollY(Math.min(Math.max(y, 0), LARGE_TITLE_FADE_AT + 1));
   };
 
+  const maxWidth = width === 'wide' ? layout.wideMaxWidth : layout.contentMaxWidth;
   const content = (
     <View
       ref={contentRef}
@@ -75,7 +78,7 @@ export function Screen({
       style={{
         flex: scroll ? undefined : 1,
         width: '100%',
-        maxWidth: width === 'wide' ? layout.wideMaxWidth : layout.contentMaxWidth,
+        maxWidth,
         alignSelf: 'center',
         paddingHorizontal: paddingX,
         paddingTop: space.lg,
@@ -98,6 +101,11 @@ export function Screen({
         <SkipLink onPress={() => (contentRef.current as unknown as HTMLElement | null)?.focus()} />
       ) : null}
       {headerProps ? <Header {...headerProps} scrolled={scrollY > 0} scrollY={scrollY} /> : null}
+      {banner ? (
+        <View style={{ width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: paddingX }}>
+          {banner}
+        </View>
+      ) : null}
       {scroll ? (
         <ScrollView style={{ flex: 1 }} onScroll={onScroll} scrollEventThrottle={16}>
           {content}

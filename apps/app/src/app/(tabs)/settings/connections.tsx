@@ -1,3 +1,4 @@
+import { safeReturnTo } from '@playlister/core';
 import { Screen } from '@playlister/ui';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ConnectionsList } from '../../../components/connections/ConnectionsList';
@@ -6,8 +7,14 @@ export default function ConnectionsScreen() {
   const router = useRouter();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
 
-  // A direct page load has no history to go back to.
-  const onBack = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
+  function onBack() {
+    // Opened from a job or the wizard, going back within the tab would lead to Settings or Home.
+    const target = safeReturnTo(returnTo, '');
+    if (target) router.dismissTo(target as '/');
+    // A direct page load has no history to go back to.
+    else if (router.canGoBack()) router.back();
+    else router.replace('/settings');
+  }
 
   return (
     <>

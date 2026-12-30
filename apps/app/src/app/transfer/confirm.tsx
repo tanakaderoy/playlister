@@ -22,6 +22,7 @@ import {
 import { type Href, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { showError } from '../../components/errors/showError';
 import { toServiceId } from '../../lib/services';
 import { useConnections } from '../../state/connections';
 import { useSettings } from '../../state/settings';
@@ -34,6 +35,9 @@ import { signedInCall } from '../../transfer/usePlaylists';
 import { WizardScreen } from '../../transfer/WizardScreen';
 
 const SUFFIX = { update: 'update', create: 'new', existing: 'existing' } as const;
+
+/** Why the chosen playlist cannot be written to. The message is for the user. */
+class TargetRefused extends Error {}
 
 /** Outside React, so that a second copy of this screen cannot start the same transfer. */
 let starting = false;
@@ -99,16 +103,16 @@ export default function ConfirmTransferScreen() {
       provider.getPlaylist({ provider: target.provider, id: playlistId }),
     ).catch((cause: unknown) => {
       // A provider's own message can be as bare as "HTTP 404".
-      if (!(cause instanceof ProviderError)) throw cause;
+      if (!(cause instanceof ProviderError) || cause.code.startsWith('auth_')) throw cause;
       const service = SERVICE_META[toServiceId(target.provider)].name;
-      throw new Error(
+      throw new TargetRefused(
         cause.code === 'not_found'
           ? `Couldn't find "${target.name}". Go back and choose another.`
           : `Couldn't check "${target.name}" on ${service}. Try again.`,
       );
     });
     if (!playlist.isOwned || isSourcePlaylist(source, target.provider, playlist.id)) {
-      throw new Error(`You can't edit "${target.name}". Go back and choose another.`);
+      throw new TargetRefused(`You can't edit "${target.name}". Go back and choose another.`);
     }
   }
 
@@ -134,8 +138,9 @@ export default function ConfirmTransferScreen() {
       started = true;
       setJob(`/job/${id}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Something went wrong. Try again.';
-      toast.show({ message, tone: 'danger' });
+      if (error instanceof TargetRefused) {
+        toast.show({ message: error.message, tone: 'danger' });
+      } else showError(error, toast, { returnTo: '/transfer/confirm' });
     } finally {
       starting = false;
       // After a start the button stays busy until the screen is gone.

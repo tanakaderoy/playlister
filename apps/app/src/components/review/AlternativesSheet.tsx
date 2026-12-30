@@ -1,6 +1,5 @@
 import {
   type MatchResult,
-  ProviderError,
   type ProviderId,
   pickBestMatch,
   THRESHOLDS,
@@ -22,8 +21,9 @@ import {
 } from '@playlister/ui';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { spotifyToken } from '../../auth/spotifyToken';
 import { getProvider } from '../../sync/providers';
+import { signedInCall } from '../../transfer/usePlaylists';
+import { errorText } from '../errors/showError';
 import { serviceName } from '../job/phaseLabels';
 import { artistsOf, type ReviewItem, toCandidate } from './toRowProps';
 
@@ -51,15 +51,7 @@ async function search(
       [{ key: 'manual', title: text, artists: [], sourceProvider: source.provider }],
       signal,
     );
-  let response: Awaited<ReturnType<typeof run>>;
-  try {
-    response = await run();
-  } catch (error) {
-    // A 401 gets one token refresh, as in the sync engine.
-    if (!(error instanceof ProviderError) || error.code !== 'auth_expired') throw error;
-    spotifyToken.invalidate();
-    response = await run();
-  }
+  const response = await signedInCall(provider, run);
   const best = pickBestMatch(source, response.results[0]?.candidates ?? []);
   return best.target
     ? [{ track: best.target, score: best.score }, ...best.candidates]
@@ -86,7 +78,7 @@ function useSearch(source: Track, target: ProviderId, text: string) {
         (error: unknown) =>
           finish({
             status: 'error',
-            message: error instanceof ProviderError ? error.message : 'The search failed.',
+            message: errorText(error, 'The search failed.'),
           }),
       );
     }, DEBOUNCE_MS);

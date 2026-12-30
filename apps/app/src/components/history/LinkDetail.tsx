@@ -14,6 +14,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { playlistUrl, toServiceId } from '../../lib/services';
 import { useJobs } from '../../state/jobs';
 import { jobsRepo, linksRepo } from '../../storage';
+import { showError } from '../errors/showError';
 import { RunRow } from './RunRow';
 import { runFromEntry, usesLink } from './runs';
 
@@ -60,7 +61,7 @@ export function LinkDetail({ link, history, onRemoved }: LinkDetailProps) {
       await then();
     } catch (error) {
       console.warn('Could not remove the link.', error);
-      toast.show({ message: "Couldn't remove the link. Try again.", tone: 'danger' });
+      showError(error, toast, { message: "Couldn't remove the link. Try again." });
     }
   }
 
@@ -139,8 +140,8 @@ function Side({ link, side }: { link: PlaylistLink; side: 'source' | 'target' })
               accessibilityLabel={`Open ${name}`}
               iconRight="external-link"
               onPress={() => {
-                Linking.openURL(url).catch(() =>
-                  toast.show({ message: "Couldn't open the playlist.", tone: 'danger' }),
+                Linking.openURL(url).catch((error: unknown) =>
+                  showError(error, toast, { message: "Couldn't open the playlist." }),
                 );
               }}
             />

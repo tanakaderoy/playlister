@@ -44,3 +44,10 @@ export const useConnections = create<ConnectionsState>()((set, get) => ({
     set({ [service]: s });
   },
 }));
+
+/** A service refused the stored sign-in. Screens then ask the user to reconnect. */
+export function markExpired(service: string): void {
+  const { spotify, set } = useConnections.getState();
+  if (service !== 'spotify' || spotify.status !== 'connected') return;
+  set('spotify', { status: 'expired', accountLabel: spotify.accountLabel });
+}

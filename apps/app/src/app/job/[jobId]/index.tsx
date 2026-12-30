@@ -1,4 +1,4 @@
-import { isRunnable, type MatchResult, ProviderError, type SyncJob } from '@playlister/core';
+import { isRunnable, type MatchResult, type SyncJob } from '@playlister/core';
 import {
   Banner,
   Button,
@@ -19,8 +19,10 @@ import {
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { openErrorDetails, showError } from '../../../components/errors/showError';
 import {
   errorMessage,
+  hasUnknownError,
   type JobNotice,
   noticesFor,
   runStateFor,
@@ -29,7 +31,7 @@ import {
 import { ReviewPromptCard } from '../../../components/job/ReviewPromptCard';
 import { useConfirmReview } from '../../../components/review/useConfirmReview';
 import { toServiceId } from '../../../lib/services';
-import { type ConnState, useConnections } from '../../../state/connections';
+import { type ConnState, markExpired, useConnections } from '../../../state/connections';
 import { useJobs } from '../../../state/jobs';
 import { useReview } from '../../../state/review';
 import { runner } from '../../../sync/runner';
@@ -76,12 +78,10 @@ function JobScreen({ jobId }: { jobId: string }) {
     (action: Promise<void>) => {
       action.catch((error: unknown) => {
         stopRequested.current = false;
-        const message =
-          error instanceof ProviderError ? error.message : 'Something went wrong on our side.';
-        toast.show({ message, tone: 'danger', durationMs: 6000 });
+        showError(error, toast, { returnTo: `/job/${jobId}` });
       });
     },
-    [toast],
+    [toast, jobId],
   );
 
   useEffect(() => {
@@ -109,13 +109,10 @@ function JobScreen({ jobId }: { jobId: string }) {
   const askToStop = () => setDialog(job?.cancelRequested ? 'giveUp' : 'stop');
 
   function reconnect() {
-    const { spotify: connection, set } = useConnections.getState();
-    // Nothing else notices that the sign-in stopped working, and the connections screen only offers
-    // to reconnect one that is marked as expired.
+    // After a restart the sign-in still looks connected, and the connections screen only offers to
+    // reconnect one that is marked as expired.
     const provider = job?.error?.provider ?? job?.target.provider;
-    if (provider === 'spotify' && connection.status === 'connected') {
-      set('spotify', { status: 'expired', accountLabel: connection.accountLabel });
-    }
+    if (provider) markExpired(provider);
     leftToReconnect.set(jobId, useConnections.getState().spotify);
     router.push(`/settings/connections?returnTo=${encodeURIComponent(`/job/${jobId}`)}`);
   }
@@ -190,6 +187,14 @@ function JobScreen({ jobId }: { jobId: string }) {
             hasChoices={chosen}
             finishing={finishReview.confirming || !finishReview.ready}
             onFinish={() => finishReview.confirm()}
+          />
+        ) : null}
+        {job.error && hasUnknownError(job) ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            label="Error details"
+            onPress={() => openErrorDetails(job.error)}
           />
         ) : null}
         <Text variant="footnote" color="textMuted" align="center">

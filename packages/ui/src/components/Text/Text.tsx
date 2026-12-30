@@ -8,6 +8,7 @@ export interface TextProps {
   color?: Exclude<keyof ColorTokens, 'service'>;
   numeric?: boolean;
   numberOfLines?: number;
+  selectable?: boolean;
   align?: 'left' | 'center' | 'right';
   children: ReactNode;
   accessibilityRole?: 'header' | 'text';

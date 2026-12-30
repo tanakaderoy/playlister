@@ -1,33 +1,19 @@
-import { layout, space, Text, useTheme } from '@playlister/ui';
-import { Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { EmptyState, Screen } from '@playlister/ui';
+import { Stack, useRouter } from 'expo-router';
 
 export default function NotFoundScreen() {
-  const { colors } = useTheme();
+  const router = useRouter();
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]}>
-      <Text variant="title2" align="center" accessibilityRole="header">
-        Page not found
-      </Text>
-      <Link href="/" replace asChild>
-        <Pressable accessibilityRole="link" style={styles.link}>
-          <Text variant="bodyStrong" color="primary">
-            Go home
-          </Text>
-        </Pressable>
-      </Link>
-    </View>
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <Screen title="Page not found" header={false}>
+        <EmptyState
+          icon="compass"
+          title="Page not found"
+          action={{ label: 'Go home', onPress: () => router.replace('/') }}
+        />
+      </Screen>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.lg,
-    padding: space.lg,
-  },
-  link: { minHeight: layout.minTouchTarget, justifyContent: 'center', paddingHorizontal: space.lg },
-});

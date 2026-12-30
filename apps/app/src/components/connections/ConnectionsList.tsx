@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { disconnectSpotify, useSpotifySignIn } from '../../auth/spotify';
 import { SERVICE_AVAILABLE } from '../../lib/services';
 import { useConnections } from '../../state/connections';
+import { showError } from '../errors/showError';
 
 const noop = () => {};
 
@@ -31,8 +32,8 @@ export function ConnectionsList({ returnTo }: { returnTo?: string }) {
     setConfirming(false);
     try {
       await disconnectSpotify();
-    } catch {
-      toast.show({ message: "Couldn't disconnect Spotify. Try again.", tone: 'danger' });
+    } catch (error) {
+      showError(error, toast, { message: "Couldn't disconnect Spotify. Try again." });
     }
   }
 

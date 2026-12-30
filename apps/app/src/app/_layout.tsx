@@ -14,6 +14,7 @@ import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ErrorDetailsSheet } from '../components/errors/ErrorDetailsSheet';
 import { reloadWhenCleared } from '../lib/clearAllData';
 import { useConnections } from '../state/connections';
 import { useSettings } from '../state/settings';
@@ -115,6 +116,7 @@ export default function RootLayout() {
       <Toasts>
         <ResumeJobs />
         <HydrationGate />
+        <ErrorDetailsSheet />
       </Toasts>
     </ThemeProvider>
   );

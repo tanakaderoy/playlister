@@ -19,7 +19,7 @@ interface Retry {
   progress: number;
 }
 /** Why the runner, not the user, wants to run a job. */
-type Trigger = 'start' | 'tick' | 'wake';
+type Trigger = 'start' | 'tick' | 'wake' | 'online';
 
 const holdKey = (id: string) => `runner:hold:${id}`;
 const retryKey = (id: string) => `runner:retry:${id}`;
@@ -312,7 +312,8 @@ export function createRunner(deps: RunnerDeps) {
     if (job.resumeAt !== undefined) return job.resumeAt <= now();
     if (hold === 'auto') return true;
     if (!isNetworkPause(job)) return false;
-    return trigger === 'start' || now() - job.updatedAt >= retryDelay(await readRetry(job.id));
+    if (trigger === 'start' || trigger === 'online') return true;
+    return now() - job.updatedAt >= retryDelay(await readRetry(job.id));
   }
 
   /** A resume that nobody asked for. Does nothing to a job that the user paused. */
@@ -476,6 +477,17 @@ export function createRunner(deps: RunnerDeps) {
         }
       }
       await autoAll(due, 'tick');
+    },
+    /**
+     * For when the connection is back: jobs paused by the network run now instead of waiting out
+     * their delay. Like every automatic resume, leaves a job that the user paused.
+     */
+    async retryOffline(): Promise<void> {
+      const paused = (await jobs.listActive()).reverse().filter(isNetworkPause);
+      await autoAll(
+        paused.map((job) => job.id),
+        'online',
+      );
     },
     /** The app went to the background: pauses what runs, to be resumed by `wake`. */
     suspend(): void {

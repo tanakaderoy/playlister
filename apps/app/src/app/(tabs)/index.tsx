@@ -21,6 +21,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSpotifySignIn } from '../../auth/spotify';
 import { ActiveJobCard } from '../../components/home/ActiveJobCard';
 import { LinkedList } from '../../components/home/LinkedList';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { SERVICE_AVAILABLE } from '../../lib/services';
 import { useConnections } from '../../state/connections';
 import { useJobs } from '../../state/jobs';
@@ -109,7 +110,12 @@ export default function HomeScreen() {
   }
 
   return (
-    <Screen title="Home" header={header} width={wide ? 'wide' : 'content'}>
+    <Screen
+      title="Home"
+      header={header}
+      width={wide ? 'wide' : 'content'}
+      banner={<OfflineBanner />}
+    >
       {content}
     </Screen>
   );
