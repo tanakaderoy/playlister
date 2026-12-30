@@ -1,4 +1,4 @@
-import { normalizeArtists, parseTitle } from './match/normalize';
+import { normalizeArtists, parseStrictTitle } from './match/normalize';
 import type { PlaylistEntry, Track } from './model';
 
 export function identityKey(t: Track): string {
@@ -6,9 +6,11 @@ export function identityKey(t: Track): string {
 }
 
 export function softKey(t: Track): string {
-  const { core } = parseTitle(t.title, t.artists, t.provider);
+  const { core, featured } = parseStrictTitle(t.title, t.artists, t.provider);
   const artist = normalizeArtists(t.artists, t.provider)[0] ?? '';
-  return `${core}|${artist}|${Math.round((t.durationMs ?? 0) / 3000)}`;
+  // Near-equal durations on either side of a bucket edge are missed, which is the safe direction.
+  const bucket = Math.round((t.durationMs ?? 0) / 3000);
+  return `${core}|${artist}|${[...featured].sort().join(',')}|${bucket}`;
 }
 
 export function dedupeSource(tracks: Track[]): {
@@ -37,7 +39,13 @@ export function findTargetDuplicates(
   opts: { soft: boolean },
 ): PlaylistEntry[] {
   const keys: Array<(t: Track) => string | undefined> = [(t) => t.id];
-  if (opts.soft) keys.push((t) => t.isrc, softKey);
+  if (opts.soft) {
+    // Unplayable entries are left alone, so one is never kept in place of a playable track.
+    keys.push(
+      (t) => (t.playable ? t.isrc : undefined),
+      (t) => (t.playable && t.durationMs ? softKey(t) : undefined),
+    );
+  }
 
   const extras: PlaylistEntry[] = [];
   let survivors = [...entries].sort((a, b) => a.position - b.position);

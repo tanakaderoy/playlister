@@ -41,13 +41,18 @@ describe('softKey', () => {
       artists: ['The Band', 'Guest'],
       durationMs: 201_000,
     });
-    expect(softKey(t)).toBe('hello|band|67');
+    expect(softKey(t)).toBe('hello|band||67');
+  });
+
+  it('includes the featured artists, sorted', () => {
+    const t = track('a', { title: 'Hello (feat. Zed & Amy)' });
+    expect(softKey(t)).toBe('hello|artist|amy,zed|67');
   });
 
   it('uses 0 for a missing duration and nothing for a missing artist', () => {
     const t = track('a', { title: 'Hello', artists: [] });
     delete t.durationMs;
-    expect(softKey(t)).toBe('hello||0');
+    expect(softKey(t)).toBe('hello|||0');
   });
 });
 
@@ -139,6 +144,69 @@ describe('findTargetDuplicates', () => {
   ])('does not treat "%s" as a duplicate of "Song"', (title) => {
     const entries = [entry(track('x', { title: 'Song' }), 0), entry(track('y', { title }), 1)];
     expect(findTargetDuplicates(entries, { soft: true })).toEqual([]);
+  });
+
+  it.each([
+    ['Song (Part 1)', 'Song (Part 2)'],
+    ['Song (Pt. I)', 'Song (Pt. II)'],
+    ['Song', 'Song (Reprise)'],
+    ['Song', 'Song (Interlude)'],
+    ['Song', "Song (Taylor's Version)"],
+    ['Song', 'Song (VIP Mix)'],
+    ['Song', 'Song (Club Mix)'],
+    ['Song', 'Song (Remixed)'],
+    ['Song (feat. A)', 'Song (feat. B)'],
+    ['Song', 'Song (feat. A)'],
+  ])('does not soft-match "%s" with "%s"', (left, right) => {
+    const entries = [entry(track('x', { title: left }), 0), entry(track('y', { title: right }), 1)];
+    expect(findTargetDuplicates(entries, { soft: true })).toEqual([]);
+  });
+
+  it('keeps YouTube parts apart', () => {
+    const video = (id: string, part: number) =>
+      track(id, { provider: 'youtube-music', title: `Artist - Song (Part ${part})` });
+    const entries = [entry(video('x', 1), 0), entry(video('y', 2), 1)];
+    expect(findTargetDuplicates(entries, { soft: true })).toEqual([]);
+  });
+
+  it.each(['Song (Clean)', 'Song (Explicit)', 'Song - Radio Edit', 'Song (Remastered 2011)'])(
+    'soft-matches "%s" with "Song"',
+    (title) => {
+      const entries = [entry(track('x', { title: 'Song' }), 0), entry(track('y', { title }), 1)];
+      expect(findTargetDuplicates(entries, { soft: true })).toEqual([entries[1]]);
+    },
+  );
+
+  it.each([{ title: 'Same' }, { isrc: 'USABC1234567' }])(
+    'never soft-matches an unplayable entry (%o)',
+    (shared) => {
+      const gone = track('x', { ...shared, playable: false });
+      const here = track('y', shared);
+      const alsoGone = track('z', { ...shared, playable: false });
+      const entries = [gone, here, alsoGone].map((t, i) => entry(t, i));
+      expect(findTargetDuplicates(entries, { soft: true })).toEqual([]);
+    },
+  );
+
+  it('still removes a repeated id when the entries are unplayable', () => {
+    const gone = track('x', { playable: false });
+    const entries = [entry(gone, 0), entry(gone, 1)];
+    expect(findTargetDuplicates(entries, { soft: true })).toEqual([entries[1]]);
+  });
+
+  it.each([undefined, 0])('does not soft-match entries with duration %s', (durationMs) => {
+    const entries = ['x', 'y'].map((id, i) => {
+      const t = track(id, { title: 'Same' });
+      if (durationMs === undefined) delete t.durationMs;
+      else t.durationMs = durationMs;
+      return entry(t, i);
+    });
+    expect(findTargetDuplicates(entries, { soft: true })).toEqual([]);
+  });
+
+  it.each([false, true])('never treats empty ids as duplicates (soft: %s)', (soft) => {
+    const entries = ['One', 'Two', 'Three'].map((title, i) => entry(track('', { title }), i));
+    expect(findTargetDuplicates(entries, { soft })).toEqual([]);
   });
 
   it('does not soft-match a clearly different duration or primary artist', () => {
