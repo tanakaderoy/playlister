@@ -99,6 +99,31 @@ function setup(cfg: Setup) {
 }
 
 describe.each(['spotify', 'apple-music'] as const)('unplayable tracks, to %s', (to) => {
+  it.each([
+    ['another release', true],
+    ['nothing', false],
+  ])('does not add a song twice that the source also has playable (%s found)', async (_, found) => {
+    // The user replaced a greyed-out track and a file by a release with its own ISRC.
+    const working = track('spotify', 'working', 1, { isrc: 'NEW1' });
+    const match = to === 'spotify' ? working : track(to, 'match', 1, { isrc: 'NEW1' });
+    const other = track(to, 'other', 1, { isrc: 'OTHER' });
+    const t = setup({
+      to,
+      source: [gone('g', 1), working, file(2, 1)],
+      catalog: found ? [match, other] : [match],
+    });
+    const job = await t.run();
+
+    expect(job.phase).toBe('completed');
+    expect(t.ids()).toHaveLength(1);
+    expect(summarizeJob(job)).toMatchObject({ added: 1, notFound: 0, sameSong: 2 });
+
+    const again = await t.run(t.job('again'));
+    expect(again.phase).toBe('completed');
+    expect(t.ids()).toHaveLength(1);
+    expect(again.stats.added).toBe(0);
+  });
+
   it('adds another release of a greyed-out track and of a local file', async () => {
     const other = track(to, 'other', 1);
     const fromFile = track(to, 'fromFile', 2);

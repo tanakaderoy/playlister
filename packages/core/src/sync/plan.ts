@@ -118,6 +118,16 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
     targetEntries.map((e) => e.track).filter((t) => !input.ownAdds?.has(t.id)),
   );
 
+  // A greyed-out track that the user has already replaced in the source is one song, not two.
+  const copied = recordingLookup(
+    sourceTracks.flatMap((source) => {
+      const match = matches[source.id];
+      const used =
+        source.playable && match?.target && !match.skipped && match.confidence !== 'none';
+      return used && match.target ? [source, match.target] : [];
+    }),
+  );
+
   const toAdd = new Set<string>();
   const unmatched: MatchResult[] = [];
   const flagged: MatchResult[] = [];
@@ -125,9 +135,12 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
 
   for (const source of sourceTracks) {
     const match = matches[source.id];
-    if (match?.reason === 'unplayable' && !match.skipped && hasRecording(source)) {
-      alreadyPresent += 1;
-      continue;
+    if (match?.reason === 'unplayable' && !match.skipped) {
+      if (hasRecording(source)) {
+        alreadyPresent += 1;
+        continue;
+      }
+      if (copied(source)) continue;
     }
     if (!match || match.skipped || !match.target || match.confidence === 'none') {
       unmatched.push(
@@ -147,13 +160,17 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
     // A cached match was already shown for review in an earlier sync; don't ask again once added.
     // When the target holds the source's own recording, there is nothing to decide either.
     const sourcePresent = !present.has(id) && hasRecording(source);
+    const sameSong = !source.playable && (copied(source) || copied(match.target));
     const settled =
-      match.method === 'manual' || (match.method === 'cache' && present.has(id)) || sourcePresent;
+      match.method === 'manual' ||
+      (match.method === 'cache' && present.has(id)) ||
+      sourcePresent ||
+      sameSong;
     if (match.confidence === 'medium' && !settled) flagged.push(match);
     if (present.has(id)) {
       if (!input.ownAdds?.has(id)) alreadyPresent += 1;
     } else if (sourcePresent || hasRecording(match.target)) alreadyPresent += 1;
-    else toAdd.add(id);
+    else if (!sameSong) toAdd.add(id);
   }
   const listed = new Set(sourceTracks.map((t) => t.id));
   unmatched.push(
