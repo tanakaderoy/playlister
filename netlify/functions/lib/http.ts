@@ -20,7 +20,11 @@ export const STATUS_BY_CODE: Record<SyncErrorCode, number> = {
   unknown: 500,
 };
 
-export function json(body: unknown, status = 200, headers?: HeadersInit): Response {
+export function json(
+  body: unknown,
+  status = 200,
+  headers?: ConstructorParameters<typeof Headers>[0],
+): Response {
   const all = new Headers(headers);
   all.set('Content-Type', 'application/json; charset=utf-8');
   all.set('Cache-Control', 'no-store');
