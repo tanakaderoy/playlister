@@ -14,8 +14,9 @@ export interface StartJobInput {
 
 /** Stores a new job and starts it without waiting for it. Returns its id. */
 export async function createAndStartJob(input: StartJobInput): Promise<string> {
-  const { sourceUrl, ...rest } = input;
-  const job = createJob({ ...rest, now: Date.now() });
+  const { sourceUrl } = input;
+  // The job keeps `sourceUrl`: a playlist that is still to be created gets its link from the engine.
+  const job = createJob({ ...input, now: Date.now() });
   await jobsRepo.save(job);
   useJobs.getState().upsert(job);
 

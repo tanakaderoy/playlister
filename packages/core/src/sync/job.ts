@@ -12,10 +12,11 @@ export interface CreateJobInput {
   options: SyncOptions;
   ytBackend?: 'innertube' | 'data-api';
   linkId?: string;
+  sourceUrl?: string;
 }
 
 export function createJob(input: CreateJobInput): SyncJob {
-  const { id, now, source, target, options, ytBackend, linkId } = input;
+  const { id, now, source, target, options, ytBackend, linkId, sourceUrl } = input;
   return {
     v: 1,
     id: id ?? newId(now),
@@ -27,6 +28,7 @@ export function createJob(input: CreateJobInput): SyncJob {
     options: { ...options },
     ytBackend,
     linkId,
+    sourceUrl,
     sourceCursor: null,
     sourceTracks: [],
     targetCursor: null,

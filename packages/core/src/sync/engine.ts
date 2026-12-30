@@ -126,6 +126,7 @@ async function resolveTarget(ctx: StepContext): Promise<void> {
       target: { provider: target.provider, playlistId: target.playlistId },
       name: source.name,
       targetName: target.name,
+      sourceUrl: job.sourceUrl,
       options,
     });
     job.linkId = link.id;
@@ -377,6 +378,7 @@ async function upsertLink({ job, deps }: StepContext, extra?: { lastSyncedAt: nu
     target: { provider: target.provider, playlistId: playlistIdOf(job) },
     name: source.name,
     targetName: target.name,
+    sourceUrl: job.sourceUrl,
     options,
     ...(extra ? { ...extra, lastJobId: job.id } : {}),
   });

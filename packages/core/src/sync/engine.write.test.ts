@@ -157,6 +157,23 @@ describe('full runs', () => {
     expect(events).toEqual([{ type: 'job_finished', jobId: 'job', outcome: 'completed' }]);
   });
 
+  it.each([
+    ['a new', undefined],
+    ['an existing', [] as Track[]],
+  ])('saves the source link on the link to %s playlist', async (_, existing) => {
+    const sourceUrl = 'https://music.apple.com/us/playlist/mix/pl.abc';
+    const { deps } = setup({ source: sources(3), catalog: catalog(3), existing });
+    const base = newJob(existing ? { playlistId: 'tgt', resolvedBy: 'user', create: false } : {});
+    const job = createJob({ ...base, now: NOW, sourceUrl });
+
+    // The link is written when the target is resolved, and again when the job finishes.
+    const { after } = await stepUntil(job, deps, (next) => next.linkId !== undefined);
+    expect((await createLinksRepo(deps.store).list())[0]?.sourceUrl).toBe(sourceUrl);
+
+    expect((await run(after, deps)).phase).toBe('completed');
+    expect(await createLinksRepo(deps.store).list()).toMatchObject([{ sourceUrl }]);
+  });
+
   it('updates an existing playlist, and a rerun changes nothing', async () => {
     const all = catalog(780, 'youtube-music');
     const { deps, target } = setup({
