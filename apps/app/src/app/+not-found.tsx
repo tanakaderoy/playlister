@@ -11,7 +11,7 @@ export default function NotFoundScreen() {
         <EmptyState
           icon="compass"
           title="Page not found"
-          action={{ label: 'Go home', onPress: () => router.replace('/') }}
+          action={{ label: 'Go home', onPress: () => router.dismissTo('/') }}
         />
       </Screen>
     </>

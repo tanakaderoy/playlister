@@ -11,7 +11,7 @@ import { showError } from '../errors/showError';
 import { serviceName } from '../job/phaseLabels';
 
 /** Opens the wizard at the destination step, with this link's source. */
-function useChangeTarget(link: PlaylistLink) {
+function useCopyElsewhere(link: PlaylistLink) {
   const router = useRouter();
   const pathname = usePathname();
   const navigation = useNavigation();
@@ -26,7 +26,7 @@ function useChangeTarget(link: PlaylistLink) {
     };
   }, []);
 
-  async function changeTarget() {
+  async function copyElsewhere() {
     setLoading(true);
     const { provider, playlistId } = link.source;
     try {
@@ -52,7 +52,7 @@ function useChangeTarget(link: PlaylistLink) {
       } else {
         showError(error, toast, {
           message: `Couldn't load "${link.name}" from ${service}. Try again.`,
-          signIn: () => `Connect ${service} again to change the target.`,
+          signIn: () => `Connect ${service} again to copy this playlist.`,
           returnTo: pathname,
         });
       }
@@ -61,13 +61,13 @@ function useChangeTarget(link: PlaylistLink) {
     }
   }
 
-  return { loading, changeTarget };
+  return { loading, copyElsewhere };
 }
 
-/** "Sync again" and "Change target playlist". Stacked, the primary one comes first. */
+/** "Sync again" and "Copy to another playlist". Stacked, the primary one comes first. */
 export function LinkActions({ link, stacked }: { link: PlaylistLink; stacked: boolean }) {
   const { busyId, syncAgain } = useSyncAgain();
-  const { loading, changeTarget } = useChangeTarget(link);
+  const { loading, copyElsewhere } = useCopyElsewhere(link);
 
   const primary = (
     <Button
@@ -81,10 +81,10 @@ export function LinkActions({ link, stacked }: { link: PlaylistLink; stacked: bo
   const secondary = (
     <Button
       variant="secondary"
-      label="Change target playlist"
+      label="Copy to another playlist"
       fullWidth={stacked}
       loading={loading}
-      onPress={changeTarget}
+      onPress={copyElsewhere}
     />
   );
 

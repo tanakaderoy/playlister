@@ -1,6 +1,9 @@
 import {
+  type ComponentRef,
   createContext,
   type ReactNode,
+  type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -22,6 +25,7 @@ import { motionDuration, useReducedMotion } from '../../theme/useReducedMotion';
 import { easing, layout, radii, shadow, space } from '../../tokens';
 import { Icon } from '../Icon';
 import { androidRipple, PressOverlay, pressableLayers, rippleClip } from '../internal/pressable';
+import { type ToastClearance, ToastClearanceContext } from '../internal/toastClearance';
 import { Text } from '../Text';
 
 export interface ToastOptions {
@@ -37,7 +41,7 @@ export interface ToastApi {
 
 export interface ToastProviderProps {
   children: ReactNode;
-  /** Safe-area bottom, plus the BottomBar height where one is present. Default 0. */
+  /** Safe-area bottom, plus a tab bar. A `BottomBar` that reaches higher is measured. Default 0. */
   bottomInset?: number;
   /** Width of a sidebar at ≥ lg, so toasts sit in the content area. Ignored below lg. Default 0. */
   leftInset?: number;
@@ -50,6 +54,8 @@ interface ActiveToast extends ToastOptions {
 
 const MAX_WIDTH = 480;
 const SLIDE_DISTANCE = 16;
+/** A screen that is sliding in has not reached its place when it first lays out. */
+const SETTLED_AFTER_MS = 400;
 const TONE_ICON = { success: 'check-circle', danger: 'alert-triangle' } as const;
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -69,6 +75,7 @@ export function ToastProvider({ children, bottomInset = 0, leftInset = 0 }: Toas
   const wide = breakpoint === 'lg' || breakpoint === 'xl';
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const nextId = useRef(0);
+  const { anchor, clearance, registry } = useBarClearance(toast?.id);
 
   const api = useMemo<ToastApi>(
     () => ({
@@ -105,12 +112,14 @@ export function ToastProvider({ children, bottomInset = 0, leftInset = 0 }: Toas
 
   return (
     <ToastContext.Provider value={api}>
-      {children}
+      <ToastClearanceContext.Provider value={registry}>{children}</ToastClearanceContext.Provider>
+      {/* Marks the bottom edge that the bars are measured against. */}
+      <View ref={anchor} collapsable={false} style={styles.anchor} />
       <View
         style={[
           styles.region,
           {
-            bottom: space.lg + bottomInset,
+            bottom: space.lg + Math.max(bottomInset, clearance),
             left: wide ? leftInset : 0,
             alignItems: wide ? 'flex-start' : 'center',
           },
@@ -126,6 +135,55 @@ export function ToastProvider({ children, bottomInset = 0, leftInset = 0 }: Toas
       </View>
     </ToastContext.Provider>
   );
+}
+
+/** How far up from the bottom the registered bars reach. Measured while a toast is shown. */
+function useBarClearance(toastId: number | undefined) {
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const bars = useRef(new Set<RefObject<ComponentRef<typeof View> | null>>());
+  const [clearance, setClearance] = useState(0);
+  const [changes, setChanges] = useState(0);
+
+  const registry = useMemo<ToastClearance>(() => {
+    const measure = () => setChanges((count) => count + 1);
+    return {
+      add(bar) {
+        bars.current.add(bar);
+        measure();
+        return () => {
+          bars.current.delete(bar);
+          measure();
+        };
+      },
+      measure,
+    };
+  }, []);
+
+  const measure = useCallback(() => {
+    anchor.current?.measureInWindow((_x, bottom) => {
+      const heights = [...bars.current].map(
+        (bar) =>
+          new Promise<number>((resolve) => {
+            if (!bar.current) return resolve(0);
+            // A hidden screen's bar has no size.
+            bar.current.measureInWindow((_left, top, _width, height) =>
+              resolve(height > 0 ? bottom - top : 0),
+            );
+          }),
+      );
+      Promise.all(heights).then((all) => setClearance(Math.max(0, ...all)));
+    });
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new toast or bar measures again.
+  useEffect(() => {
+    if (toastId === undefined) return;
+    measure();
+    const timer = setTimeout(measure, SETTLED_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [toastId, changes, measure]);
+
+  return { anchor, clearance, registry };
 }
 
 function ToastView({
@@ -239,6 +297,7 @@ function ToastView({
 }
 
 const styles = StyleSheet.create({
+  anchor: { position: 'absolute', right: 0, bottom: 0, left: 0, pointerEvents: 'none' },
   region: {
     position: 'absolute',
     right: 0,

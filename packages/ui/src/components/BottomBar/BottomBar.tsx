@@ -1,9 +1,18 @@
-import { Children, cloneElement, Fragment, isValidElement, type ReactNode } from 'react';
+import {
+  Children,
+  type ComponentRef,
+  cloneElement,
+  Fragment,
+  isValidElement,
+  type ReactNode,
+  useRef,
+} from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useBreakpoint } from '../../theme/useBreakpoint';
 import { layout, shadow, space } from '../../tokens';
+import { useToastClearance } from '../internal/toastClearance';
 
 export interface BottomBarProps {
   children: ReactNode; // 1 or 2 buttons; with 2, the primary is last
@@ -13,13 +22,16 @@ export interface BottomBarProps {
 export function BottomBar({ children }: BottomBarProps) {
   const { name, colors } = useTheme();
   const bp = useBreakpoint();
+  const inline = bp === 'lg' || bp === 'xl';
+  const bar = useRef<ComponentRef<typeof View>>(null);
+  const onLayout = useToastClearance(bar, !inline);
   const items = Children.toArray(
     isValidElement<{ children?: ReactNode }>(children) && children.type === Fragment
       ? children.props.children
       : children,
   );
 
-  if (bp === 'lg' || bp === 'xl') {
+  if (inline) {
     return (
       <View
         style={{
@@ -36,6 +48,8 @@ export function BottomBar({ children }: BottomBarProps) {
 
   return (
     <SafeAreaView
+      ref={bar}
+      onLayout={onLayout}
       edges={['bottom']}
       style={[
         {

@@ -31,6 +31,7 @@ import { getProvider } from '../../sync/providers';
 import { currentDraft, useTransferDraft } from '../../transfer/draft';
 import { estimateSeconds } from '../../transfer/estimate';
 import { whyCannotRun } from '../../transfer/runningTransfer';
+import { useListedCount } from '../../transfer/useListedCount';
 import { signedInCall } from '../../transfer/usePlaylists';
 import { WizardScreen } from '../../transfer/WizardScreen';
 
@@ -52,6 +53,7 @@ export default function ConfirmTransferScreen() {
   const [review, setReview] = useState(settings.reviewUncertain);
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState<Href>();
+  const listedCount = useListedCount(draft.sourceProvider ?? 'spotify');
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export default function ConfirmTransferScreen() {
 
   const creating = destination.kind === 'create';
   const targetName = creating ? destination.name : destination.playlist.name;
-  const count = sourcePlaylist.trackCount;
+  const count = listedCount(sourcePlaylist);
   const source = {
     provider: sourceProvider,
     playlistId: sourcePlaylist.id,

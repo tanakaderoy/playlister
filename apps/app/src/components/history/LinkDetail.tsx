@@ -1,4 +1,4 @@
-import { type HistoryEntry, type PlaylistLink, TERMINAL_PHASES } from '@playlister/core';
+import type { HistoryEntry, PlaylistLink } from '@playlister/core';
 import {
   Button,
   Card,
@@ -16,15 +16,9 @@ import { useJobs } from '../../state/jobs';
 import { jobsRepo, linksRepo } from '../../storage';
 import { showError } from '../errors/showError';
 import { RunRow } from './RunRow';
-import { runFromEntry, usesLink } from './runs';
+import { runFromEntry, unfinishedJob } from './runs';
 
 const RUN_LIMIT = 10;
-
-/** Its job would save the link again when it goes on, so the link cannot be removed before that. */
-async function hasUnfinishedJob(link: PlaylistLink): Promise<boolean> {
-  const jobs = await jobsRepo.list();
-  return jobs.some((job) => !TERMINAL_PHASES.has(job.phase) && usesLink(job, link));
-}
 
 function urlOf(link: PlaylistLink, side: 'source' | 'target'): string | undefined {
   const { provider, playlistId } = link[side];
@@ -51,7 +45,8 @@ export function LinkDetail({ link, history, onRemoved }: LinkDetailProps) {
   /** `then` runs only when no unfinished transfer stands in the way. */
   async function unlessBusy(then: () => unknown) {
     try {
-      if (await hasUnfinishedJob(link)) {
+      // Its job would save the link again when it goes on.
+      if (unfinishedJob(link, await jobsRepo.list())) {
         toast.show({
           message: 'A transfer for this link is not finished. Cancel it in Runs first.',
           tone: 'danger',

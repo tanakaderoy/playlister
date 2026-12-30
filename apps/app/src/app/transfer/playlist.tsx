@@ -14,6 +14,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { useConnections } from '../../state/connections';
 import { AppleLinkStep } from '../../transfer/AppleLinkStep';
 import { useTransferDraft } from '../../transfer/draft';
+import { useListedCount } from '../../transfer/useListedCount';
 import { usePlaylists } from '../../transfer/usePlaylists';
 import { WizardScreen } from '../../transfer/WizardScreen';
 
@@ -31,6 +32,7 @@ function SpotifyPlaylistStep() {
   // Keeps typing responsive with hundreds of playlists.
   const search = useDeferredValue(query);
   const selected = draft.sourcePlaylist?.id;
+  const listedCount = useListedCount('spotify');
 
   const names = useMemo(
     () => playlists.map((playlist) => [normalizePlaylistName(playlist.name), playlist] as const),
@@ -106,7 +108,7 @@ function SpotifyPlaylistStep() {
             <PlaylistRow
               role="radio"
               name={item.name}
-              trackCount={item.trackCount ?? 0}
+              trackCount={listedCount({ ...item, trackCount: item.trackCount ?? 0 })}
               service="spotify"
               artworkUrl={item.imageUrl}
               selected={item.id === selected}
