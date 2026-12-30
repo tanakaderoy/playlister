@@ -24,3 +24,6 @@ apps/app/ios/
 *.log
 .claude/worktrees/
 .claude/settings.local.json
+.env.local
+*.apk
+apps/app/dist/
