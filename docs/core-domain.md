@@ -316,6 +316,8 @@ export function identityKey(t: Track): string;
 export function softKey(t: Track): string;
 // core + '|' + primary normalized artist + '|' + featured artists (sorted, ',') + '|' + Math.round((durationMs ?? 0) / 3000)
 
+/** Whether one of `tracks` is the same recording, on any release. Used by the sync plan (§6). */
+export function recordingLookup(tracks: Track[]): (track: Track) => boolean;
 export function dedupeSource(tracks: Track[]): { unique: Track[]; unplayable: Track[]; dropped: number };
 export function findTargetDuplicates(entries: PlaylistEntry[], opts: { soft: boolean }): PlaylistEntry[];
 // the extra occurrences (entries to remove), by ascending position
@@ -370,7 +372,7 @@ export function buildSyncPlan(input: {
 }): SyncPlan;
 ```
 
-Rules: a target id is "present" if any target entry has that `track.id`. Two source tracks matching the same target id add it once. `flagged` leaves out manual matches, and cached ones whose target is already present (they were shown in an earlier sync). A soft duplicate that a source track matches is never removed completely, or the next sync would add it again. Known limit: a second interruption while restoring can put a restored track in a slightly wrong place; no track is lost. Mode is **merge** only: tracks in the target that are not in the source are never removed (mirror mode is a future option).
+Rules: a target id is "present" if any target entry has that `track.id`, or if a playable entry is another release of the same recording (`recordingLookup`, compared with both the match and the source track): the same ISRC, or the same strict title, credited artists and length within 3 s. Tracks that the job itself added only count by id. Two source tracks matching the same target id add it once. `flagged` leaves out manual matches, and cached ones whose target is already present (they were shown in an earlier sync). A soft duplicate that a source track matches is never removed completely, or the next sync would add it again. Known limit: a second interruption while restoring can put a restored track in a slightly wrong place; no track is lost. Mode is **merge** only: tracks in the target that are not in the source are never removed (mirror mode is a future option).
 
 Playlist links:
 

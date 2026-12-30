@@ -13,6 +13,44 @@ export function softKey(t: Track): string {
   return `${core}|${artist}|${[...featured].sort().join(',')}|${bucket}`;
 }
 
+/** Two releases of one recording can differ this much in length. */
+const RELEASE_LENGTH_MS = 3000;
+
+/** Title and everyone credited, wherever a service puts the featured artists. */
+function creditsKey(t: Track): string {
+  const { core, featured } = parseStrictTitle(t.title, t.artists, t.provider);
+  const credits = new Set([
+    ...normalizeArtists(t.artists, t.provider),
+    ...normalizeArtists(featured, t.provider),
+  ]);
+  return `${core}|${[...credits].sort().join(',')}`;
+}
+
+/**
+ * Tells whether one of `tracks` is the same recording as a given track, on any release: the same
+ * ISRC, or the same title, credits and length. Unplayable tracks are ignored, so that a playable
+ * release can still be added next to one.
+ */
+export function recordingLookup(tracks: Track[]): (track: Track) => boolean {
+  const isrcs = new Set<string>();
+  const lengths = new Map<string, number[]>();
+  for (const track of tracks) {
+    if (!track.playable) continue;
+    if (track.isrc) isrcs.add(track.isrc);
+    if (!track.title || !track.durationMs) continue;
+    const key = creditsKey(track);
+    lengths.set(key, [...(lengths.get(key) ?? []), track.durationMs]);
+  }
+  return (track) => {
+    if (track.isrc && isrcs.has(track.isrc)) return true;
+    const { title, durationMs } = track;
+    // A cached match has neither.
+    if (!title || !durationMs) return false;
+    const known = lengths.get(creditsKey(track));
+    return known?.some((ms) => Math.abs(ms - durationMs) <= RELEASE_LENGTH_MS) ?? false;
+  };
+}
+
 export function dedupeSource(tracks: Track[]): {
   unique: Track[];
   unplayable: Track[];

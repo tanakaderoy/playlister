@@ -1,4 +1,4 @@
-import { findTargetDuplicates } from '../dedupe';
+import { findTargetDuplicates, recordingLookup } from '../dedupe';
 import type { MatchResult } from '../match/types';
 import type { PlaylistEntry, ProviderId, Track } from '../model';
 import type { RemoveTarget } from '../providers/types';
@@ -113,6 +113,10 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
   const present = new Set(targetEntries.map((e) => e.track.id));
   const restores = missingReinserts(input.pendingReinserts ?? [], present);
   for (const { trackId } of restores) present.add(trackId);
+  // Without the job's own adds, so that an interrupted run ends like an uninterrupted one.
+  const hasRecording = recordingLookup(
+    targetEntries.map((e) => e.track).filter((t) => !input.ownAdds?.has(t.id)),
+  );
 
   const toAdd = new Set<string>();
   const unmatched: MatchResult[] = [];
@@ -137,10 +141,15 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
     }
     const { id } = match.target;
     // A cached match was already shown for review in an earlier sync; don't ask again once added.
-    const settled = match.method === 'manual' || (match.method === 'cache' && present.has(id));
+    // When the target holds the source's own recording, there is nothing to decide either.
+    const sourcePresent = !present.has(id) && hasRecording(source);
+    const settled =
+      match.method === 'manual' || (match.method === 'cache' && present.has(id)) || sourcePresent;
     if (match.confidence === 'medium' && !settled) flagged.push(match);
-    if (!present.has(id)) toAdd.add(id);
-    else if (!input.ownAdds?.has(id)) alreadyPresent += 1;
+    if (present.has(id)) {
+      if (!input.ownAdds?.has(id)) alreadyPresent += 1;
+    } else if (sourcePresent || hasRecording(match.target)) alreadyPresent += 1;
+    else toAdd.add(id);
   }
   unmatched.push(...Object.values(matches).filter((m) => m.reason === 'unplayable'));
 
