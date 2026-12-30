@@ -1,3 +1,4 @@
+import { matchCacheKey } from '../match/matcher';
 import type { MatchCacheEntry, MatchResult } from '../match/types';
 import type { Track } from '../model';
 
@@ -38,7 +39,7 @@ export function applyReviewDecisions(
     const decided = decide(match, decision);
     if (!decided) continue;
     next[sourceId] = decided;
-    cacheUpdates[sourceId] = decided.target
+    cacheUpdates[matchCacheKey(match.source)] = decided.target
       ? { t: decided.target.id, s: decided.score, m: 'manual', at: now }
       : { t: '', s: 0, m: 'manual', at: now };
   }

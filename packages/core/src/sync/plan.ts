@@ -5,9 +5,9 @@ import type { RemoveTarget } from '../providers/types';
 import type { SyncPlan } from './types';
 
 export interface BuildSyncPlanInput {
-  /** Deduped, playable, in order. */
+  /** Deduped, in order, including the unplayable ones that were looked for. */
   sourceTracks: Track[];
-  /** By source track id; also contains the `reason: 'unplayable'` entries. */
+  /** By source track id; also contains the tracks that were not looked for. */
   matches: Record<string, MatchResult>;
   /** [] if the target will be created. */
   targetEntries: PlaylistEntry[];
@@ -125,6 +125,10 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
 
   for (const source of sourceTracks) {
     const match = matches[source.id];
+    if (match?.reason === 'unplayable' && !match.skipped && hasRecording(source)) {
+      alreadyPresent += 1;
+      continue;
+    }
     if (!match || match.skipped || !match.target || match.confidence === 'none') {
       unmatched.push(
         match ?? {
@@ -151,7 +155,12 @@ export function buildSyncPlan(input: BuildSyncPlanInput): SyncPlan {
     } else if (sourcePresent || hasRecording(match.target)) alreadyPresent += 1;
     else toAdd.add(id);
   }
-  unmatched.push(...Object.values(matches).filter((m) => m.reason === 'unplayable'));
+  const listed = new Set(sourceTracks.map((t) => t.id));
+  unmatched.push(
+    ...Object.values(matches).filter(
+      (m) => m.reason === 'unplayable' && !listed.has(m.sourceTrackId),
+    ),
+  );
 
   const { toRemove, reinserts, removedCount } = planRemovals(input);
   // From the positions, because items the provider had to skip still take up a place.

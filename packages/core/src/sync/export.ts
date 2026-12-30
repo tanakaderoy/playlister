@@ -1,3 +1,4 @@
+import { isLocalFile } from '../dedupe';
 import { normalizeText } from '../match/normalize';
 import type { SyncJob } from './types';
 
@@ -8,7 +9,7 @@ export interface NotFoundRow {
   durationMs?: number;
   isrc?: string;
   sourceUrl?: string;
-  reason: 'not_found' | 'unplayable' | 'skipped';
+  reason: 'not_found' | 'local_file' | 'unavailable' | 'skipped';
 }
 
 export function notFoundRows(job: SyncJob): NotFoundRow[] {
@@ -27,7 +28,13 @@ export function notFoundRows(job: SyncJob): NotFoundRow[] {
       durationMs: source.durationMs,
       isrc: source.isrc,
       sourceUrl: source.url,
-      reason: skipped ? 'skipped' : reason === 'unplayable' ? 'unplayable' : 'not_found',
+      reason: skipped
+        ? 'skipped'
+        : reason !== 'unplayable'
+          ? 'not_found'
+          : isLocalFile(source)
+            ? 'local_file'
+            : 'unavailable',
     }));
 }
 

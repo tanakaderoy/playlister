@@ -34,8 +34,10 @@ export function summarizeJob(job: SyncJob): JobSummary {
     return missing.has(match.target.id);
   }).length;
 
-  const unplayable = job.plan?.unmatched.filter((m) => m.reason === 'unplayable').length ?? 0;
-  const total = (job.plan?.sourceCount ?? 0) + unplayable;
+  // Tracks that were not looked for are not among the source tracks, so `sourceCount` lacks them.
+  const listed = new Set(job.sourceTracks.map((t) => t.id));
+  const unlisted = job.plan?.unmatched.filter((m) => !listed.has(m.sourceTrackId)).length ?? 0;
+  const total = (job.plan?.sourceCount ?? 0) + unlisted;
   // Older jobs may have counted `added` short, so the rest would not mean anything.
   const sameSong =
     job.plannedAdds === undefined
