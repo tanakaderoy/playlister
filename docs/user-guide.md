@@ -47,7 +47,7 @@ On the last step you can set:
 - **Remove duplicates in target** (only for an existing playlist). It is off unless you turn it on. When off, duplicates that are already there are left alone. When on, extra copies are removed from the playlist you copy into.
 - **Ask me about uncertain matches.** It starts the way you set it in **Settings**, where it is on at first.
 
-A song that appears twice in the source is added once. Files stored only on your computer or phone can't be copied.
+A song that appears twice in the source is added once. For songs that are greyed out in the source, and for files stored only on your computer or phone, Playlister looks for another version on Spotify. If there is none, they are listed under **Not found**.
 
 **While it runs:** you can leave the screen. In a browser, keep the tab open. It can be in the background. On Android, keep Playlister open: if you switch away, the transfer pauses and carries on when you come back. If you close Playlister, it picks up where it left off the next time you open it. One transfer at a time can write to Spotify.
 
