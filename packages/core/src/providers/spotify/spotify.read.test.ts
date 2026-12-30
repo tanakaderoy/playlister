@@ -287,11 +287,14 @@ describe('searchBatch', () => {
     expect(results[0]?.candidates.map((t) => t.id)).toEqual(['hit1', 'other1']);
   });
 
-  it('searches free text without an artist', async () => {
-    const { provider, searches } = setup([['/search', searchEmpty]]);
-    await provider.searchBatch([{ ...query, artists: [] }]);
-    expect(searches()).toEqual(['midnight drive']);
-  });
+  it.each([[], ['Unknown Artist']])(
+    'searches free text without an artist (%j)',
+    async (...artists) => {
+      const { provider, searches } = setup([['/search', searchEmpty]]);
+      await provider.searchBatch([{ ...query, artists }]);
+      expect(searches()).toEqual(['midnight drive']);
+    },
+  );
 
   it.each([
     ['quotes', 'Say "Hello"', 'The "Quoted" Band', 'say hello', 'The Quoted Band'],

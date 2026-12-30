@@ -32,7 +32,8 @@ export function normalizeText(s: string): string {
   return (
     s
       .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
+      // Accents on Latin and Greek letters only: й and が are letters of their own.
+      .replace(/(?<=[A-Za-z\u0370-\u03ff][\u0300-\u036f]*)[\u0300-\u036f]/g, '')
       .normalize('NFC')
       .toLowerCase()
       .replace(/[&+]/g, ' and ')
@@ -254,7 +255,7 @@ export function normalizeArtists(artists: string[], provider: ProviderId): strin
 }
 
 export function normalizePlaylistName(name: string): string {
-  return normalizeText(name);
+  return normalizeText(name) || name.trim().toLowerCase();
 }
 
 function bigrams(s: string): string[] {

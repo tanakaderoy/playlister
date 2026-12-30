@@ -67,7 +67,8 @@ export function createSpotifySearch(get: SpotifyGet): MusicProvider['searchBatch
       playable: true,
     };
     const core = clean(parseTitle(query.title, query.artists, sourceProvider).core);
-    const primary = clean(query.artists[0] ?? '');
+    // The model's placeholder is not a name to search for.
+    const primary = clean(query.artists[0] === 'Unknown Artist' ? '' : (query.artists[0] ?? ''));
     const shortPrimary = truncate(primary, MAX_ARTIST_LENGTH);
 
     const scores = new Map<string, { track: Track; score: number }>();
