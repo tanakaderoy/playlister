@@ -61,6 +61,32 @@ describe('requestJson', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['a 503', () => Promise.resolve(new Response('', { status: 503 })), 'upstream_error'],
+    ['a lost connection', () => Promise.reject(new TypeError('Failed to fetch')), 'network'],
+  ])('does not resend a POST after %s, which may have succeeded', async (_name, respond, code) => {
+    const { ctx, fetch } = setup();
+    fetch.mockImplementation(respond);
+    await expect(requestJson(ctx, 'spotify', URL_, { method: 'POST' })).rejects.toMatchObject({
+      code,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a rate-limited POST', async () => {
+    const { ctx, fetch } = setup(new Response('', { status: 429 }), Response.json({ ok: true }));
+    await expect(requestJson(ctx, 'spotify', URL_, { method: 'POST' })).resolves.toEqual({
+      ok: true,
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a 503 POST when retry is true', async () => {
+    const { ctx, fetch } = setup(new Response('', { status: 503 }), Response.json({ ok: true }));
+    await requestJson(ctx, 'spotify', URL_, { method: 'POST', retry: true });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('throws not_found for a 404 after one call', async () => {
     const { ctx, fetch } = setup(new Response('{}', { status: 404 }));
     await expect(requestJson(ctx, 'spotify', URL_)).rejects.toMatchObject({

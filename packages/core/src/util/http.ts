@@ -1,4 +1,4 @@
-import { errorFromResponse, toProviderError } from '../errors';
+import { errorFromResponse, ProviderError, toProviderError } from '../errors';
 import type { ProviderId } from '../model';
 import type { ProviderContext } from '../providers/types';
 import { withRetry } from './retry';
@@ -11,7 +11,12 @@ export interface RequestJsonInit {
   signal?: AbortSignal;
   timeoutMs?: number; // default 15000
   throttle?: Throttle; // default ctx.throttle
-  retry?: boolean; // default true (withRetry with ctx.sleep)
+  /**
+   * `true` retries every retryable error. `'rate-limited'` retries only 429s, where the request was
+   * refused, so a write that may have succeeded is never sent twice. Default: `'rate-limited'` for
+   * POST, otherwise `true`. Pass `true` for POSTs that are safe to repeat (search, token refresh).
+   */
+  retry?: boolean | 'rate-limited';
 }
 
 function encodeRequest(init: RequestJsonInit): { headers: Record<string, string>; body?: string } {
@@ -46,6 +51,7 @@ export async function requestJson<T>(
   init: RequestJsonInit = {},
 ): Promise<T> {
   const { method = 'GET', signal, timeoutMs = 15_000, throttle = ctx.throttle } = init;
+  const { retry = method === 'POST' ? 'rate-limited' : true } = init;
   const { headers, body } = encodeRequest(init);
 
   const attempt = async (): Promise<T> => {
@@ -79,8 +85,12 @@ export async function requestJson<T>(
   };
 
   try {
-    if (init.retry === false) return await attempt();
-    return await withRetry(attempt, { sleep: ctx.sleep, signal });
+    if (retry === false) return await attempt();
+    const shouldRetry =
+      retry === 'rate-limited'
+        ? (e: unknown) => e instanceof ProviderError && e.code === 'rate_limited'
+        : undefined;
+    return await withRetry(attempt, { sleep: ctx.sleep, signal, shouldRetry });
   } catch (e) {
     if (signal?.aborted) throw abortError(signal);
     throw e;
