@@ -480,7 +480,7 @@ Phase details (each `step()` = one bounded network batch, then persist):
 | `resolving_target` | a chosen playlist → verify via `getPlaylist`, `failed` if gone. Otherwise link lookup → verify via `isInLibrary` and `getPlaylist`; else `findPlaylistsByName`; 0 → `create=true`; 1 → use; >1 → pick max `trackCount` (UI may override before start) | `reading_source` |
 | `reading_source` | `getEntries(source, sourceCursor)`; append | when `next === null`: dedupe source, fill `matchQueue` |
 | `reading_target` | `getEntries(target, targetCursor)` | when done |
-| `matching` | take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step; a cached `medium` match that is not in the target yet is searched again, so that review can show it); `searchBatch`; score; re-queue `remaining` | queue empty |
+| `matching` | nothing to do within one service: `reading_source` already used each track as its own match; otherwise take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step; a cached `medium` match that is not in the target yet is searched again, so that review can show it); `searchBatch`; score; re-queue `remaining` | queue empty |
 | `planning` | pure `buildSyncPlan` | review or `removing` |
 | `removing` | ≤ `maxRemoveBatch` from `toRemove`, then Spotify `reinserts` one per step | cursors at end |
 | `adding` | if `target.create`: `createPlaylist({ name, initialTrackIds: first batch on InnerTube })`, persist `playlistId` + link **immediately**; then `addTracks` ≤ `maxAddBatch` | `addCursor === toAdd.length` |

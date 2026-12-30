@@ -534,6 +534,33 @@ describe('target resolution', () => {
     expect(job.target.create).toBe(true);
   });
 
+  it('copies within one service without searching', async () => {
+    const tracks = catalog(130);
+    const spotify = new FakeProvider({
+      id: 'spotify',
+      catalog: tracks,
+      playlists: [
+        {
+          playlist: playlist('spotify', 'src'),
+          entries: [...tracks, tracks[0]!, { ...localFile(1), provider: 'spotify' }],
+        },
+        { playlist: playlist('spotify', 'tgt', 'Other'), entries: tracks.slice(5, 7) },
+      ],
+    });
+    const { deps } = makeDeps([spotify]);
+    const chosen = { playlistId: 'tgt', create: false, resolvedBy: 'user' } as const;
+    const job = await run(newJob(chosen, {}, 'spotify'), deps);
+
+    expect(job.phase).toBe('completed');
+    expect(callsTo(spotify, 'searchBatch')).toHaveLength(0);
+    expect(job.stats.added).toBe(128);
+    expect(job.plan?.alreadyPresent).toBe(2);
+    expect(job.plan?.unmatched.map((m) => m.reason)).toEqual(['unplayable']);
+    expect(spotify.entriesOf('tgt').map((e) => e.track.id)).toEqual(
+      [...tracks.slice(5, 7), ...tracks.slice(0, 5), ...tracks.slice(7)].map((t) => t.id),
+    );
+  });
+
   it('fails when the user chose the source as its own target', async () => {
     const spotify = new FakeProvider({
       id: 'spotify',
