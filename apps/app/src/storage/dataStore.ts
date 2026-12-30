@@ -6,3 +6,6 @@ export const dataStore: KeyValueStore = {
   set: (key, value) => AsyncStorage.setItem(key, value),
   remove: (key) => AsyncStorage.removeItem(key),
 };
+
+/** Every key, also ones that nothing lists any more. On web this is all of `localStorage`. */
+export const eraseDataStore = () => AsyncStorage.clear();

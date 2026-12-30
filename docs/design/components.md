@@ -150,6 +150,7 @@ export interface ListRowProps {
   onPress?: () => void;
   divider?: boolean;                 // 1px `border` inset from left by leading width + space.md
   disabled?: boolean;
+  destructive?: boolean;             // title in `danger`
   testID?: string;
 }
 ```

@@ -24,6 +24,8 @@ export async function syncAgain(link: PlaylistLink): Promise<string> {
       `"${targetName ?? name}" is no longer in your ${service} library. Start a new transfer instead.`,
     );
   }
+  // Throws when the sign-in was removed during the check, so that "Clear all data" stays cleared.
+  getProvider(target.provider);
   return createAndStartJob({
     source: { provider: source.provider, playlistId: source.playlistId, name },
     target: {

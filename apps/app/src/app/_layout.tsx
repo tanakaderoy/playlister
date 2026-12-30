@@ -14,6 +14,7 @@ import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { reloadWhenCleared } from '../lib/clearAllData';
 import { useConnections } from '../state/connections';
 import { useSettings } from '../state/settings';
 import { jobsRepo } from '../storage';
@@ -106,6 +107,8 @@ export default function RootLayout() {
       .then(() => jobsRepo.prune(Date.now()))
       .catch((error: unknown) => console.warn('Could not prune old jobs.', error));
   }, []);
+
+  useEffect(() => reloadWhenCleared(), []);
 
   return (
     <ThemeProvider mode={theme}>
