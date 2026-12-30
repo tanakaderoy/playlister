@@ -66,6 +66,7 @@ Engineers must not re-decide these. Issues refer to them as D#.
 - **D22** Same-service copies are valid (Spotify → Spotify copy, merge or dedupe). The source playlist is never its own target. The default new name is `<name> (copy)`.
 - **D23** SecureStore keys may only contain `[A-Za-z0-9._-]`. The native adapter maps other characters to `.` (`auth:spotify` → `auth.spotify`). Web keeps the logical key with the `playlister.secure.` prefix.
 - **D24** Reinsert safety (confirmed by the user): `SyncJob.pendingReinserts` is persisted before the first DELETE. Resume, retry and cancel restore any pending track missing from the target, even if it is not in the source (core-domain §7.2).
+- **D25** Writes are never resent blindly. `requestJson` retries a POST only after a 429, because after a timeout, lost connection or 5xx the write may have succeeded. The job pauses instead, and resuming re-reads the target first. Read-only POSTs opt in with `retry: true`.
 
 ## Doc conflicts and how they were resolved
 Rule: design docs win for UI and route names, architecture docs win for everything else. User instructions override both.
