@@ -307,6 +307,7 @@ export interface MatchReviewRowProps {
   onPickAlternative: () => void;    // opens Sheet listing alternatives + search field
   onSkip: () => void;
   onUndo?: () => void;
+  layout?: 'detail';                // list/detail pane: always a card, tracks side by side if they fit
   testID?: string;
 }
 ```

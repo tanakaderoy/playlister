@@ -40,12 +40,19 @@ export interface MatchReviewRowProps {
   onUndo?: () => void;
   index?: number; // with `total`: "Track 3 of 14" in the accessibility label
   total?: number;
+  /**
+   * For the detail pane of a list/detail layout, whose width the window's says nothing about:
+   * always a card, with the two tracks side by side where there is room.
+   */
+  layout?: 'detail';
   testID?: string;
 }
 
 const DECIDED_HEIGHT = 56;
 const WIDE_MIN_HEIGHT = 88;
 const ARROW_WIDTH = 24;
+/** Below this each track of the detail layout takes a line of its own. */
+const DETAIL_BLOCK_WIDTH = 240;
 
 const SKIP_LABEL = 'Skip this track';
 const OTHER_LABEL = 'Other match for this track';
@@ -56,7 +63,7 @@ export function MatchReviewRow(props: MatchReviewRowProps) {
   const { source, candidate, decision, index, total, testID } = props;
   // The window width picks the layout: stacked card, row with icons, row with buttons.
   const { width } = useWindowDimensions();
-  const wide = width >= breakpoints.md;
+  const wide = props.layout !== 'detail' && width >= breakpoints.md;
   useCollapseAnimation(decision !== undefined);
 
   let content = wide ? (
@@ -100,7 +107,9 @@ function StackedCard({
   onAccept,
   onPickAlternative,
   onSkip,
+  layout: variant,
 }: MatchReviewRowProps) {
+  const detail = variant === 'detail';
   const actionStyle = [styles.action, candidate && styles.fittedAction];
   return (
     <Card padding="lg">
@@ -112,9 +121,13 @@ function StackedCard({
         </View>
       </View>
 
-      <View style={styles.blocks}>
-        <SourceBlock source={source} />
-        <CandidateBlock source={source} target={target} candidate={candidate} />
+      <View style={[styles.blocks, detail && styles.sideBySide]}>
+        <View style={detail && styles.block}>
+          <SourceBlock source={source} />
+        </View>
+        <View style={detail && styles.block}>
+          <CandidateBlock source={source} target={target} candidate={candidate} />
+        </View>
       </View>
 
       <View style={styles.actions}>
@@ -384,6 +397,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   blocks: { marginTop: space.md, gap: space.sm },
+  sideBySide: { flexDirection: 'row', flexWrap: 'wrap' },
+  block: { flexGrow: 1, flexBasis: DETAIL_BLOCK_WIDTH },
   track: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   candidate: { borderRadius: radii.md, padding: space.md },
   actions: { flexDirection: 'row', marginTop: space.md, gap: space.sm },
