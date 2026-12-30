@@ -56,6 +56,22 @@ export function isRunnable(job: SyncJob): boolean {
   return ACTIVE_PHASES.has(job.phase);
 }
 
+/**
+ * Sends the job back through reading_target, matching (nothing queued) and planning, which builds a
+ * new plan from the stored matches and what the target holds now.
+ */
+export function restartFromTargetRead(job: SyncJob): SyncJob {
+  return {
+    ...job,
+    phase: 'reading_target',
+    resumePhase: undefined,
+    targetCursor: null,
+    targetEntries: [],
+    matchQueue: [],
+    rebuildPlan: true,
+  };
+}
+
 /** D22: within one service, the source playlist is never its own target. */
 export function isSourcePlaylist(
   source: { provider: ProviderId; playlistId: string },

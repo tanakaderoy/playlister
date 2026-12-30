@@ -4,11 +4,22 @@ import { cacheEntryFor, matchFromCache, pickBestMatch, toTrackQuery } from '../m
 import type { MatchResult } from '../match/types';
 import type { Playlist, Track } from '../model';
 import type { MusicProvider } from '../providers/types';
-import { createJobsRepo, createLinksRepo } from '../storage/repos';
-import { findExistingTarget, isRunnable, isSourcePlaylist } from './job';
+import { createHistoryRepo, createJobsRepo, createLinksRepo } from '../storage/repos';
+import { nextPacificMidnight, pacificDay } from '../util/time';
+import { findExistingTarget, isRunnable, isSourcePlaylist, restartFromTargetRead } from './job';
 import { buildSyncPlan, needsReviewCount } from './plan';
 import { applyReviewDecisions, type ReviewDecision } from './review';
-import type { EngineDeps, SyncJob, SyncPlan } from './types';
+import type { EngineDeps, HistoryEntry, SyncJob, SyncPhase, SyncPlan } from './types';
+
+const YT_MAX_TRACKS = 5000;
+const YT_DAILY_UNITS = 9500;
+const YT_UNITS_PER_WRITE = 50;
+const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+/** Longer waits are not slept through inside a provider. */
+const MAX_INLINE_WAIT_MS = 60_000;
+const NOT_ALLOWLISTED =
+  "Your Spotify account isn't on this app's allowlist (Spotify Personal tier allows 5 users)";
 
 interface StepContext {
   /** A copy of the job. Its arrays and objects are replaced, never mutated (`target`, `stats` excepted). */
@@ -193,14 +204,14 @@ async function matchBatch({ job, deps, target, signal }: StepContext): Promise<v
 }
 
 /** Builds the plan and rewinds the write cursors. */
-function storePlan(job: SyncJob): SyncPlan {
+function storePlan(job: SyncJob, removeDuplicates = job.options.removeDuplicates): SyncPlan {
   const plan = buildSyncPlan({
     sourceTracks: job.sourceTracks,
     matches: job.matches,
     targetEntries: job.targetEntries,
     targetProvider: job.target.provider,
     aggressiveDedupe: job.options.aggressiveDedupe,
-    removeDuplicates: job.options.removeDuplicates,
+    removeDuplicates,
     pendingReinserts: job.pendingReinserts,
   });
   job.plan = plan;
@@ -214,9 +225,245 @@ function storePlan(job: SyncJob): SyncPlan {
 }
 
 function planChanges({ job }: StepContext): void {
+  if (job.cancelRequested) {
+    // D24: a cancelled job only puts back what is missing.
+    job.plan = { ...storePlan(job, false), toAdd: [] };
+    job.phase = 'removing';
+    return;
+  }
   const plan = storePlan(job);
   const review = job.options.reviewBeforeApply && !job.reviewDone && needsReviewCount(plan) > 0;
   job.phase = review ? 'awaiting_review' : 'removing';
+}
+
+function historyEntry(job: SyncJob, outcome: HistoryEntry['outcome'], now: number): HistoryEntry {
+  const { provider, playlistId, name, resolvedBy } = job.target;
+  return {
+    jobId: job.id,
+    linkId: job.linkId,
+    source: job.source,
+    target: { provider, playlistId, name },
+    startedAt: job.createdAt,
+    finishedAt: now,
+    outcome,
+    stats: job.stats,
+    alreadyPresent: job.plan?.alreadyPresent ?? 0,
+    created: resolvedBy === 'created',
+  };
+}
+
+async function finish(
+  job: SyncJob,
+  outcome: 'completed' | 'cancelled',
+  deps: EngineDeps,
+): Promise<SyncJob> {
+  const now = deps.now();
+  const done: SyncJob = {
+    ...job,
+    updatedAt: now,
+    phase: outcome,
+    resumePhase: undefined,
+    resumeAt: undefined,
+    error: undefined,
+    stats: { ...job.stats, unmatched: job.plan?.unmatched.length ?? job.stats.unmatched },
+  };
+  await createHistoryRepo(deps.store).add(historyEntry(done, outcome, now));
+  deps.onEvent?.({ type: 'job_finished', jobId: job.id, outcome });
+  return done;
+}
+
+/**
+ * Makes one write call, within the YouTube Data API's daily budget. Answers false, with the job
+ * waiting for the next day, when the budget does not allow the call.
+ */
+async function write(
+  { job, deps }: StepContext,
+  ids: number,
+  call: () => Promise<unknown>,
+): Promise<boolean> {
+  const metered = job.target.provider === 'youtube-music' && job.ytBackend === 'data-api';
+  const now = deps.now();
+  const day = pacificDay(now);
+  const unitsUsed = job.quota?.day === day ? job.quota.unitsUsed : 0;
+  // Creating a playlist costs one write even without tracks.
+  const cost = YT_UNITS_PER_WRITE * Math.max(1, ids);
+  if (metered) {
+    job.quota = { day, unitsUsed };
+    if (unitsUsed + cost > YT_DAILY_UNITS) {
+      job.resumePhase = job.phase;
+      job.phase = 'waiting_quota';
+      job.resumeAt = nextPacificMidnight(now) + MINUTE_MS;
+      return false;
+    }
+  }
+  job.stats.requests += 1;
+  await call();
+  if (metered) job.quota = { day, unitsUsed: unitsUsed + cost };
+  job.consecutiveBackendFailures = 0;
+  return true;
+}
+
+function planOf(job: SyncJob): SyncPlan {
+  if (!job.plan) throw new Error(`${job.phase} without a plan`);
+  return job.plan;
+}
+
+function playlistIdOf(job: SyncJob): string {
+  if (!job.target.playlistId) throw new Error(`${job.phase} without a target playlist`);
+  return job.target.playlistId;
+}
+
+/** One removal batch or one reinsert. */
+async function removeBatch(ctx: StepContext): Promise<void> {
+  const { job, deps, target, signal } = ctx;
+  const { toRemove, reinserts } = planOf(job);
+
+  if (job.removeCursor < toRemove.length) {
+    const playlistId = playlistIdOf(job);
+    const size = Math.max(1, target.capabilities.maxRemoveBatch);
+    const batch = toRemove.slice(job.removeCursor, job.removeCursor + size);
+    const sent = await write(ctx, batch.length, () =>
+      target.removeEntries(playlistId, batch, signal),
+    );
+    if (!sent) return;
+    job.removeCursor += batch.length;
+    job.stats.removed += batch.length;
+  } else {
+    const reinsert = reinserts[job.reinsertCursor];
+    if (reinsert) {
+      const playlistId = playlistIdOf(job);
+      const { trackId, position } = reinsert;
+      const sent = await write(ctx, 1, () =>
+        target.addTracks(playlistId, [trackId], { position }, signal),
+      );
+      if (!sent) return;
+      job.reinsertCursor += 1;
+      job.pendingReinserts = job.pendingReinserts?.filter((r) => r.trackId !== trackId);
+    }
+  }
+
+  if (job.removeCursor < toRemove.length || job.reinsertCursor < reinserts.length) return;
+  if (job.cancelRequested) ctx.job = await finish(job, 'cancelled', deps);
+  else job.phase = 'adding';
+}
+
+async function upsertLink({ job, deps }: StepContext, extra?: { lastSyncedAt: number }) {
+  const { source, target, options } = job;
+  const link = await createLinksRepo(deps.store).upsert({
+    id: job.linkId,
+    source: { provider: source.provider, playlistId: source.playlistId },
+    target: { provider: target.provider, playlistId: playlistIdOf(job) },
+    name: source.name,
+    targetName: target.name,
+    options,
+    ...(extra ? { ...extra, lastJobId: job.id } : {}),
+  });
+  job.linkId = link.id;
+}
+
+/** Creates the target playlist, unless an earlier attempt already did. */
+async function createTarget(ctx: StepContext): Promise<void> {
+  const { job, target, signal } = ctx;
+  const { name, sameNameIds = [] } = job.target;
+  const plan = planOf(job);
+
+  // The guard: a create whose reply never arrived, or was never saved, must not be repeated.
+  job.stats.requests += 1;
+  const [existing] = (await target.findPlaylistsByName(name, signal))
+    .filter(
+      (p) =>
+        !isSourcePlaylist(job.source, job.target.provider, p.id) && !sameNameIds.includes(p.id),
+    )
+    .sort((a, b) => (b.trackCount ?? 0) - (a.trackCount ?? 0));
+  if (existing) {
+    job.target = { ...job.target, playlistId: existing.id, create: false, resolvedBy: 'name' };
+    await upsertLink(ctx);
+    // It may already hold some of the tracks.
+    ctx.job = restartFromTargetRead(job);
+    return;
+  }
+
+  const withTracks = job.target.provider === 'youtube-music' && job.ytBackend !== 'data-api';
+  const initial = withTracks
+    ? plan.toAdd.slice(0, Math.max(1, target.capabilities.maxAddBatch))
+    : [];
+  let playlistId = '';
+  const sent = await write(ctx, initial.length, async () => {
+    const created = await target.createPlaylist(
+      { name, description: 'Synced by Playlister', isPublic: false, initialTrackIds: initial },
+      signal,
+    );
+    playlistId = created.id;
+  });
+  if (!sent) return;
+  job.target = { ...job.target, playlistId, create: false, resolvedBy: 'created' };
+  job.addCursor += initial.length;
+  job.stats.added += initial.length;
+  await upsertLink(ctx);
+}
+
+/** Creates the playlist or appends one batch. */
+async function addBatch(ctx: StepContext): Promise<void> {
+  const { job, target, signal } = ctx;
+  const { toAdd } = planOf(job);
+
+  if (
+    job.addCursor === 0 &&
+    job.target.provider === 'youtube-music' &&
+    job.targetEntries.length + toAdd.length > YT_MAX_TRACKS
+  ) {
+    throw new ProviderError({
+      code: 'invalid_input',
+      provider: 'youtube-music',
+      message: 'YouTube playlists hold at most 5,000 tracks',
+    });
+  }
+
+  if (job.target.create && !job.target.playlistId) {
+    await createTarget(ctx);
+  } else {
+    const playlistId = playlistIdOf(job);
+    const size = Math.max(1, target.capabilities.maxAddBatch);
+    const batch = toAdd.slice(job.addCursor, job.addCursor + size);
+    if (batch.length > 0) {
+      const sent = await write(ctx, batch.length, () =>
+        target.addTracks(playlistId, batch, undefined, signal),
+      );
+      if (!sent) return;
+      job.addCursor += batch.length;
+      job.stats.added += batch.length;
+    }
+  }
+
+  const next = ctx.job;
+  if (next.phase === 'adding' && next.target.playlistId && next.addCursor >= toAdd.length) {
+    next.phase = 'verifying';
+    next.targetCursor = null;
+    next.targetEntries = [];
+  }
+}
+
+/** Reads one page of the target and, after the last one, checks that every track arrived. */
+async function verifyPage(ctx: StepContext): Promise<void> {
+  const { job, deps, target, signal } = ctx;
+  const plan = planOf(job);
+  job.stats.requests += 1;
+  const page = await target.getEntries(playlistIdOf(job), job.targetCursor, signal);
+  job.targetEntries = job.targetEntries.concat(page.items);
+  job.targetCursor = page.next;
+  if (page.next !== null) return;
+
+  const present = new Set(job.targetEntries.map((e) => e.track.id));
+  const missing = plan.toAdd.filter((id) => !present.has(id));
+  if (missing.length > 0 && !job.verifyRetried) {
+    job.plan = { ...plan, toAdd: missing };
+    job.addCursor = 0;
+    job.verifyRetried = true;
+    job.phase = 'adding';
+    return;
+  }
+  ctx.job = await finish(job, 'completed', deps);
+  await upsertLink(ctx, { lastSyncedAt: deps.now() });
 }
 
 /** Runs one bounded network batch and returns the new job. The input is not modified. */
@@ -252,10 +499,17 @@ export async function step(job: SyncJob, deps: EngineDeps, signal: AbortSignal):
     case 'planning':
       planChanges(ctx);
       break;
-    default:
-      throw new Error(`not implemented: ${next.phase}`);
+    case 'removing':
+      await removeBatch(ctx);
+      break;
+    case 'adding':
+      await addBatch(ctx);
+      break;
+    case 'verifying':
+      await verifyPage(ctx);
+      break;
   }
-  return next;
+  return ctx.job;
 }
 
 function paused(job: SyncJob, now: number, error?: SyncErrorInfo): SyncJob {
@@ -266,6 +520,74 @@ function isAbortError(e: unknown): boolean {
   return typeof e === 'object' && e !== null && 'name' in e && e.name === 'AbortError';
 }
 
+/** Re-reads the target before writing again. Without a playlist, the create guard does that job. */
+function rereadTarget(job: SyncJob): SyncJob {
+  return job.target.create && !job.target.playlistId ? job : restartFromTargetRead(job);
+}
+
+/** An InnerTube write stopped working: try once more, then use the Data API or ask to reconnect. */
+async function onBackendFailure(
+  job: SyncJob,
+  error: SyncErrorInfo,
+  deps: EngineDeps,
+): Promise<SyncJob> {
+  const failures = job.consecutiveBackendFailures + 1;
+  const next: SyncJob = { ...job, updatedAt: error.at, consecutiveBackendFailures: failures };
+  if (failures < 2) {
+    // D25: the failed write may have been applied, so it is not resent as it was.
+    return job.phase === 'verifying' ? next : rereadTarget(next);
+  }
+  if (await deps.canSwitchToDataApi()) {
+    deps.onEvent?.({ type: 'backend_switched', jobId: job.id, to: 'data-api' });
+    return rereadTarget({ ...next, ytBackend: 'data-api', consecutiveBackendFailures: 0 });
+  }
+  return { ...next, phase: 'needs_auth', resumePhase: job.phase, error };
+}
+
+/** The target playlist is gone: resolve it again, once. */
+async function onTargetGone(
+  job: SyncJob,
+  error: SyncErrorInfo,
+  deps: EngineDeps,
+): Promise<SyncJob> {
+  if (job.notFoundRestarted) {
+    return { ...job, updatedAt: error.at, phase: 'failed', resumePhase: job.phase, error };
+  }
+  if (job.linkId) await createLinksRepo(deps.store).remove(job.linkId);
+  if (job.cancelRequested) return finish(job, 'cancelled', deps);
+  const { provider, name, sameNameIds } = job.target;
+  return {
+    ...job,
+    updatedAt: error.at,
+    phase: 'resolving_target',
+    // D17: a user who asked for a new playlist must still not get an existing one.
+    target: { provider, name, create: true, ...(sameNameIds ? { resolvedBy: 'user' } : {}) },
+    linkId: undefined,
+    notFoundRestarted: true,
+    plan: undefined,
+    pendingReinserts: undefined,
+    rebuildPlan: false,
+    sourceCursor: null,
+    sourceTracks: [],
+    targetCursor: null,
+    targetEntries: [],
+    matchQueue: [],
+    removeCursor: 0,
+    reinsertCursor: 0,
+    addCursor: 0,
+  };
+}
+
+const WRITE_PHASES: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
+  'removing',
+  'adding',
+  'verifying',
+]);
+const TARGET_PHASES: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
+  'reading_target',
+  ...WRITE_PHASES,
+]);
+
 /** Turns what a step threw into the job's next state. */
 export async function handleError(
   job: SyncJob,
@@ -275,12 +597,126 @@ export async function handleError(
 ): Promise<SyncJob> {
   const now = deps.now();
   if (signal?.aborted || isAbortError(err)) return paused(job, now);
-  if (err instanceof ProviderError && err.retryable) return paused(job, now, toErrorInfo(err, now));
-  const error: SyncErrorInfo =
-    err instanceof ProviderError
-      ? toErrorInfo(err, now)
-      : { code: 'unknown', message: err instanceof Error ? err.message : 'Unknown error', at: now };
-  return { ...job, updatedAt: now, phase: 'failed', resumePhase: job.phase, error };
+
+  const stop = (phase: SyncPhase, error: SyncErrorInfo, resumeAt?: number): SyncJob => ({
+    ...job,
+    updatedAt: now,
+    phase,
+    resumePhase: job.phase,
+    error,
+    resumeAt,
+  });
+  if (!(err instanceof ProviderError)) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    return stop('failed', { code: 'unknown', message, at: now });
+  }
+  const error = toErrorInfo(err, now);
+  const { code, provider, retryAfterMs } = err;
+
+  switch (code) {
+    case 'quota_exceeded': {
+      const fallback =
+        job.target.provider === 'youtube-music'
+          ? nextPacificMidnight(now) + MINUTE_MS
+          : now + HOUR_MS;
+      return stop('waiting_quota', error, retryAfterMs ? now + retryAfterMs : fallback);
+    }
+    case 'auth_expired':
+    case 'auth_invalid':
+      return stop('needs_auth', error);
+    case 'cookie_invalid':
+    case 'backend_unavailable':
+      if (
+        provider === 'youtube-music' &&
+        WRITE_PHASES.has(job.phase) &&
+        job.ytBackend !== 'data-api'
+      ) {
+        return onBackendFailure(job, error, deps);
+      }
+      return stop(code === 'cookie_invalid' ? 'needs_auth' : 'failed', error);
+    case 'not_found':
+      if (provider === job.target.provider && TARGET_PHASES.has(job.phase)) {
+        return onTargetGone(job, error, deps);
+      }
+      return stop('failed', error);
+    case 'forbidden':
+      return stop(
+        'failed',
+        provider === 'spotify' ? { ...error, message: NOT_ALLOWLISTED } : error,
+      );
+    case 'rate_limited':
+      return stop(
+        'paused',
+        error,
+        retryAfterMs && retryAfterMs > MAX_INLINE_WAIT_MS ? now + retryAfterMs : undefined,
+      );
+    case 'network':
+    case 'timeout':
+    case 'upstream_error':
+      return stop('paused', error);
+    default:
+      return stop('failed', error);
+  }
+}
+
+/** Stops an active job until it is resumed. Other jobs are returned unchanged. */
+export function pauseJob(job: SyncJob, now: number): SyncJob {
+  return isRunnable(job) ? paused(job, now) : job;
+}
+
+const STOPPED: ReadonlySet<SyncPhase> = new Set<SyncPhase>([
+  'paused',
+  'waiting_quota',
+  'needs_auth',
+  'failed',
+]);
+
+/**
+ * Makes a stopped job runnable again. With `afterRestart`, also takes a job that was stored as
+ * active: it must go through here before `runJob`, or a write could be repeated.
+ */
+export function resumeJob(job: SyncJob, now: number, opts: { afterRestart: boolean }): SyncJob {
+  const stopped = STOPPED.has(job.phase);
+  if (!stopped && !(opts.afterRestart && isRunnable(job))) return job;
+  const phase = stopped ? (job.resumePhase ?? 'resolving_target') : job.phase;
+  const next: SyncJob = {
+    ...job,
+    updatedAt: now,
+    phase,
+    resumePhase: undefined,
+    resumeAt: undefined,
+    error: undefined,
+    notFoundRestarted: job.phase === 'failed' ? undefined : job.notFoundRestarted,
+  };
+  // D25: the write that was under way may have been applied.
+  return phase === 'removing' || phase === 'adding' ? rereadTarget(next) : next;
+}
+
+/**
+ * Cancels and stores the job. If tracks may be missing from the target (D24), the returned job is
+ * not cancelled yet: keep running it, and it restores them and then becomes `cancelled`.
+ */
+export async function cancelJob(job: SyncJob, deps: EngineDeps): Promise<SyncJob> {
+  if (job.phase === 'completed' || job.phase === 'cancelled') return job;
+  const removing = job.phase === 'removing' || job.resumePhase === 'removing';
+  const restore =
+    !job.cancelRequested && !!job.pendingReinserts?.length && (removing || !!job.rebuildPlan);
+  const next = restore
+    ? restartFromTargetRead({
+        ...job,
+        updatedAt: deps.now(),
+        cancelRequested: true,
+        error: undefined,
+        resumeAt: undefined,
+      })
+    : await finish(job, 'cancelled', deps);
+  await createJobsRepo(deps.store).save(next);
+  return next;
+}
+
+export function isWaitingUntil(job: SyncJob, now: number): boolean {
+  const waiting = job.phase === 'waiting_quota' || job.phase === 'paused';
+  return waiting && job.resumeAt !== undefined && job.resumeAt > now;
 }
 
 /** Steps the job, persisting after every step, until it needs no further work or is aborted. */
