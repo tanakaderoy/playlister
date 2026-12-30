@@ -110,7 +110,7 @@ Notes:
 | PR preview | `https://pr-<n>--<site>.netlify.app` | **No** (dynamic URL can't be registered). Use for UI review only. |
 | Main | `https://main--<site>.netlify.app` | Yes (registered) |
 | Production | `https://<site>.netlify.app` | Yes |
-| Android APK | `playlister://` scheme; API base `EXPO_PUBLIC_API_BASE_URL` = production URL | Yes |
+| Android APK | `playlister://` scheme; API base `EXPO_PUBLIC_API_BASE_URL` = production URL (test builds: the `main` deploy) | Yes |
 
 Netlify **production** deploys cost 15 credits each on the free plan (300 credits/month, sites pause when exhausted), so production deploys happen on `v*` tags / manual dispatch only; every push to `main` deploys to the free `main--` alias. See [`ci.md`](ci.md) and ADR 0007.
 
