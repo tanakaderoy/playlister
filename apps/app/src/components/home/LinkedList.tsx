@@ -11,9 +11,10 @@ import {
   useToast,
 } from '@playlister/ui';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { toServiceId } from '../../lib/services';
-import { syncAgain } from '../../sync/syncAgain';
+import { LinkedPlaylistGoneError, syncAgain } from '../../sync/syncAgain';
 import { whyCannotRun } from '../../transfer/runningTransfer';
 
 /** Outside React, so that two quick presses cannot start two transfers. */
@@ -32,10 +33,12 @@ function meta({ source, target, lastSyncedAt }: PlaylistLink): string {
 export function LinkedList({ links }: { links: PlaylistLink[] }) {
   const router = useRouter();
   const toast = useToast();
+  const [busyId, setBusyId] = useState<string>();
 
   async function again(link: PlaylistLink) {
     if (starting) return;
     starting = true;
+    setBusyId(link.id);
     try {
       const blocked = await whyCannotRun(link.target.provider);
       if (blocked) {
@@ -46,9 +49,14 @@ export function LinkedList({ links }: { links: PlaylistLink[] }) {
       router.push(`/job/${id}`);
     } catch (error) {
       console.warn('Could not sync again.', error);
-      toast.show({ message: 'Something went wrong. Try again.', tone: 'danger' });
+      const message =
+        error instanceof LinkedPlaylistGoneError
+          ? error.message
+          : 'Something went wrong. Try again.';
+      toast.show({ message, tone: 'danger' });
     } finally {
       starting = false;
+      setBusyId(undefined);
     }
   }
 
@@ -78,6 +86,7 @@ export function LinkedList({ links }: { links: PlaylistLink[] }) {
               <IconButton
                 icon="refresh-cw"
                 accessibilityLabel="Sync again"
+                disabled={busyId !== undefined}
                 onPress={() => again(link)}
               />
             </View>
