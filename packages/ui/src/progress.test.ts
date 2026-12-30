@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createAnnouncer,
+  heroNote,
   overallFraction,
   type PhaseProgress,
   phaseCount,
@@ -96,5 +97,22 @@ describe('quotaBody', () => {
     expect(quotaBody(unknown, undefined, tomorrow, now)).toBe(
       'Google allows about 190 adds per day.',
     );
+  });
+});
+
+describe('heroNote', () => {
+  it('shows a time estimate only while running', () => {
+    expect(heroNote('running', undefined, undefined, 0)).toMatch(/^Estimating/);
+    expect(heroNote('running', 180, undefined, 0)).toMatch(/3 min left$/);
+    expect(heroNote('pausedUser', 180, undefined, 0)).toBe('Paused');
+    expect(heroNote('pausedOffline', 180, undefined, 0)).toBe('Paused');
+    expect(heroNote('error', 180, undefined, 0)).toBe('Stopped');
+    expect(heroNote('done', 180, undefined, 0)).toBeUndefined();
+  });
+
+  it('says when a quota pause ends', () => {
+    const now = new Date(2026, 0, 5, 12).getTime();
+    expect(heroNote('pausedQuota', undefined, now + 86_400_000, now)).toMatch(/^Continues /);
+    expect(heroNote('pausedQuota', undefined, undefined, now)).toBe('Paused');
   });
 });

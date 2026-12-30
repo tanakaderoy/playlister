@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { formatCount, formatEta, formatResumeAt, percent } from '../../format';
+import { formatCount, percent } from '../../format';
 import {
   createAnnouncer,
+  heroNote,
   overallFraction,
   type PhaseProgress,
   type PhaseStatus,
@@ -69,17 +70,14 @@ export function SyncProgressPanel({
 }: SyncProgressPanelProps) {
   // The md badges don't fit on one line on a phone.
   const badgeSize = useBreakpoint() === 'sm' ? 'sm' : 'md';
-  const overall = overallFraction(phases, currentPhase);
+  // Phases with nothing to do never fill up, so a finished run is 100% by definition.
+  const overall = runState === 'done' ? 1 : overallFraction(phases, currentPhase);
   const heroPercent = percent(overall);
   const quotaPaused = runState === 'pausedQuota';
   const resumeTime = resumeAt?.getTime();
   const waiting = useIsFuture(quotaPaused ? resumeTime : undefined);
 
-  let eta = etaSeconds === undefined ? formatEta() : `${formatEta(etaSeconds)} left`;
-  if (quotaPaused && resumeTime !== undefined) {
-    const resume = formatResumeAt(resumeTime, Date.now());
-    eta = resume.charAt(0).toUpperCase() + resume.slice(1);
-  }
+  const note = heroNote(runState, etaSeconds, resumeTime, Date.now());
 
   const tone: ProgressBarProps['tone'] =
     runState === 'running' ? 'primary' : runState === 'done' ? 'success' : 'warning';
@@ -142,11 +140,16 @@ export function SyncProgressPanel({
         <Text variant="display" numeric>
           {heroPercent}
         </Text>
-        <Text variant="callout" color="textMuted" style={styles.eta}>
-          {eta}
-        </Text>
+        {note ? (
+          <Text variant="callout" color="textMuted" style={styles.eta}>
+            {note}
+          </Text>
+        ) : null}
       </View>
-      <LiveText text={`${heroPercent}, ${eta}`} phaseKey={`${currentPhase}:${runState}`} />
+      <LiveText
+        text={note ? `${heroPercent}, ${note}` : heroPercent}
+        phaseKey={`${currentPhase}:${runState}`}
+      />
 
       <View style={styles.overall}>
         <ProgressBar

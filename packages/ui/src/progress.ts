@@ -1,5 +1,5 @@
 // Logic for SyncProgressPanel (docs/design/components.md). No react-native imports, so it stays testable in Node.
-import { formatCount, formatResumeAt } from './format';
+import { formatCount, formatEta, formatResumeAt } from './format';
 
 export type SyncPhase = 'reading' | 'matching' | 'writing';
 export type SyncRunState =
@@ -25,6 +25,24 @@ export function overallFraction(
     const { done, total } = phases[phase];
     return sum + PHASE_WEIGHTS[phase] * (total ? Math.min(done / total, 1) : 0);
   }, 0);
+}
+
+/** The line next to the percent, or undefined when there is nothing left to wait for. */
+export function heroNote(
+  runState: SyncRunState,
+  etaSeconds: number | undefined,
+  resumeAt: number | undefined,
+  now: number,
+): string | undefined {
+  if (runState === 'done') return undefined;
+  if (runState === 'running') {
+    return etaSeconds === undefined ? formatEta() : `${formatEta(etaSeconds)} left`;
+  }
+  if (runState === 'pausedQuota' && resumeAt !== undefined) {
+    const resume = formatResumeAt(resumeAt, now);
+    return resume.charAt(0).toUpperCase() + resume.slice(1);
+  }
+  return runState === 'error' ? 'Stopped' : 'Paused';
 }
 
 export type PhaseStatus = 'done' | 'active' | 'paused' | 'upcoming';
