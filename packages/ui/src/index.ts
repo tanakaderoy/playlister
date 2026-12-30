@@ -2,6 +2,7 @@ export { Banner, type BannerProps } from './components/Banner';
 export { BottomBar, type BottomBarProps } from './components/BottomBar';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './components/Button';
 export { Card, type CardProps } from './components/Card';
+export { ConfirmDialog, type ConfirmDialogProps } from './components/ConfirmDialog';
 export { EmptyState, type EmptyStateProps } from './components/EmptyState';
 export { Header, type HeaderProps } from './components/Header';
 export { type FeatherName, Icon, type IconProps } from './components/Icon';
@@ -28,10 +29,18 @@ export {
   ServiceConnectCard,
   type ServiceConnectCardProps,
 } from './components/ServiceConnectCard';
+export { Sheet, type SheetProps } from './components/Sheet';
 export { Skeleton, type SkeletonProps, SkeletonRow } from './components/Skeleton';
 export { Switch, type SwitchProps } from './components/Switch';
 export { Text, type TextProps } from './components/Text';
 export { TextField, type TextFieldProps } from './components/TextField';
+export {
+  type ToastApi,
+  type ToastOptions,
+  ToastProvider,
+  type ToastProviderProps,
+  useToast,
+} from './components/Toast';
 export { TRACK_ROW_HEIGHT, TrackRow, type TrackRowProps } from './components/TrackRow';
 export {
   formatCount,
