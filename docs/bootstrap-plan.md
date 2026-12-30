@@ -79,8 +79,8 @@ Toolchain: Node 24 and Yarn 4 via Corepack (`corepack enable`).
 - [ ] Phase 2 — engineering, M0:
   - [x] Wave 1: #3
   - [x] Wave 2: #4, #14, #26
-  - [ ] Wave 3: done #5, #6, #10, #11, #15, #16, #29 · in review #23
-  - [ ] Wave 4: in progress #7, #8, #17, #18, #19, #20, #25 · waiting for #23: #24, #28
-  - [ ] Wave 5: #9, #21, #22, #27
-  - [ ] Wave 6: #12
+  - [x] Wave 3: #5, #6, #10, #11, #15, #16, #23, #29
+  - [x] Wave 4: #7, #8, #17, #18, #19, #20, #24, #25, #28 (first APK build still to be confirmed)
+  - [ ] Wave 5: done #9, #21, #27 · in progress #22
+  - [ ] Wave 6: in progress #12
   - [ ] Wave 7: #13
