@@ -10,6 +10,8 @@ const SONG_BONUS = 0.03;
 const TOKEN_SET_MIN_WORDS = 2;
 const TOKEN_SET_MIN_RATIO = 0.6;
 const MIN_ARTIST_SCORE = 0.5;
+/** Below this, names are only alike, such as "Mas Musiq" and "IV Musiq". */
+const SAME_ARTIST_SCORE = 0.8;
 const MIN_TITLE_SCORE = 0.6;
 /** How far below a threshold a capped score lands. */
 const CAP_MARGIN = 0.001;
@@ -102,10 +104,14 @@ export function scoreCandidate(source: Track, candidate: Track): ScoreBreakdown 
   const kindBonus = candidate.ytKind === 'song' ? SONG_BONUS : 0;
 
   const total = 0.5 * title + 0.3 * artist + 0.2 * duration + penalty + kindBonus;
+  const looseArtist = artist < SAME_ARTIST_SCORE;
+  const different =
+    title < MIN_TITLE_SCORE || artist < MIN_ARTIST_SCORE || (looseArtist && duration === 0);
+  const uncertain = looseArtist || s.dropped !== c.dropped || differentRemix(s, c);
   const cap = Math.min(
     1,
-    title < MIN_TITLE_SCORE || artist < MIN_ARTIST_SCORE ? THRESHOLDS.medium - CAP_MARGIN : 1,
-    s.dropped !== c.dropped || differentRemix(s, c) ? THRESHOLDS.high - CAP_MARGIN : 1,
+    different ? THRESHOLDS.medium - CAP_MARGIN : 1,
+    uncertain ? THRESHOLDS.high - CAP_MARGIN : 1,
   );
   const score = Math.min(cap, Math.max(0, total));
   return { score, method: 'fuzzy', title, artist, duration, penalty };

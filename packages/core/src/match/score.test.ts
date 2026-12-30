@@ -213,6 +213,32 @@ describe('scoreCandidate artist names', () => {
   );
 });
 
+describe('scoreCandidate with artists that are only alike', () => {
+  const source = track({
+    title: 'Mthande (feat. Riky Rick, Sha Sha)',
+    artists: ['Mas Musiq', 'DJ Maphorisa', 'Kabza De Small', 'Riky Rick', 'Sha Sha'],
+    durationMs: 377000,
+  });
+  const other = (durationMs: number) =>
+    scoreCandidate(
+      source,
+      track({ title: 'Mthande', artists: ['Mash-Ken', 'TA Bisto', 'IV Musiq'], durationMs }),
+    ).score;
+
+  it('rejects another song of the same name and another length', () => {
+    expect(confidenceFor(other(263000), 'fuzzy')).toBe('none');
+  });
+
+  it('asks about one of the same length', () => {
+    expect(confidenceFor(other(377000), 'fuzzy')).toBe('medium');
+  });
+
+  it('still offers another length by the same artist', () => {
+    const edit = track({ title: 'Mthande', artists: ['Mas Musiq'], durationMs: 263000 });
+    expect(confidenceFor(scoreCandidate(source, edit).score, 'fuzzy')).toBe('medium');
+  });
+});
+
 describe('confidenceFor', () => {
   it('uses the D2 thresholds', () => {
     expect(THRESHOLDS).toEqual({ high: 0.85, medium: 0.7 });

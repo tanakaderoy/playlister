@@ -251,6 +251,7 @@ versionPenalty = the tag sets differ, or the number sets differ → −0.35 (onc
 kindBonus      = cand.ytKind === 'song' → +0.03
 score = clamp01(0.50·titleScore + 0.30·artistScore + 0.20·durationScore + versionPenalty + kindBonus)
 titleScore < 0.6 or artistScore < 0.5 → score capped at 0.699 (none)
+artistScore < 0.8 (names only alike)  → score capped at 0.849 (never high), or at 0.699 (none) when durationScore is 0
 the two sides' `dropped` text differs → score capped at 0.849 (never high)
 remix or edit tag on both sides, and the core word sets differ → score capped at 0.849 (never high)
 ```
