@@ -1,0 +1,19 @@
+{
+  "name": "@playlister/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "yarn run -T biome check .",
+    "typecheck": "yarn run -T tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
