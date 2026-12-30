@@ -76,7 +76,8 @@ export function mapApplePlaylist(
     id: toApplePlaylistId(storefront, resource.id),
     provider: 'apple-music',
     name: attributes.name ?? '',
-    description: attributes.description?.standard,
+    // Editorial descriptions contain HTML such as <b>.
+    description: attributes.description?.standard?.replace(/<\/?[a-z][^>]*>/gi, ''),
     // With a `next` page, `data` is only the first part, so its length would be wrong.
     trackCount: tracks?.meta?.total ?? (tracks?.next ? undefined : tracks?.data?.length),
     isOwned: false,

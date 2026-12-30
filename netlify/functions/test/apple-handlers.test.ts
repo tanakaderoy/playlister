@@ -137,10 +137,10 @@ describe('GET /api/apple/tracks', () => {
     expect(body.next).toBeNull();
   });
 
-  it('assumes another page after a full one without next', async () => {
+  it('treats a full page without next as the last one', async () => {
     reply({ data: songs(100) });
 
-    expect(((await (await getTracks()).json()) as AppleTracksResponse).next).toBe('100');
+    expect(((await (await getTracks()).json()) as AppleTracksResponse).next).toBeNull();
   });
 
   it('does not repeat an offset when a page is empty', async () => {

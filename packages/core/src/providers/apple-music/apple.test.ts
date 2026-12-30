@@ -115,7 +115,7 @@ describe('mapApplePlaylist', () => {
         id: 'pl.abc',
         attributes: {
           name: 'Mix',
-          description: { standard: 'Desc' },
+          description: { standard: '<b>Desc</b>' },
           artwork: { url: 'https://img.test/{w}x{h}bb.jpg' },
         },
         relationships: { tracks: { meta: { total: 120 }, data: [song] } },

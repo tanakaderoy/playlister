@@ -40,8 +40,9 @@ export default handler('apple-tracks', async (req) => {
   const entries = data.flatMap((song, i) =>
     song.id?.trim() ? [{ track: mapAppleSong(song), position: offset + i }] : [],
   );
-  // An empty page never has a successor: its offset would repeat forever.
-  const more = data.length > 0 && (res.next !== undefined || data.length === PAGE_SIZE);
+  // Apple omits `next` on a full last page too, and an offset past the end is a 404, so a full page
+  // alone doesn't mean there is more. An empty page never has a successor: it would repeat forever.
+  const more = data.length > 0 && res.next !== undefined;
 
   const body: AppleTracksResponse = { entries, next: more ? String(offset + data.length) : null };
   return json(body);
