@@ -76,7 +76,7 @@ export default function SettingsScreen() {
       } else {
         await clearAllData();
         // #61 sends this to onboarding.
-        router.replace('/');
+        router.replace('/onboarding');
         toast.show({ message: 'All data cleared', tone: 'success' });
       }
     } catch (error) {

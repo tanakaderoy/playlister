@@ -14,6 +14,7 @@ import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFirstRunRedirect } from '../components/nav/useFirstRunRedirect';
 import { reloadWhenCleared } from '../lib/clearAllData';
 import { useConnections } from '../state/connections';
 import { useSettings } from '../state/settings';
@@ -64,6 +65,8 @@ function RootStack() {
       >
         <Stack.Screen name="connect/youtube-music" options={{ presentation: 'transparentModal' }} />
         <Stack.Screen name="transfer" options={{ presentation: 'modal' }} />
+        {/* It replaces the start screen, so there is nothing to animate from. */}
+        <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       </Stack>
       {/* Follows the app theme, which can differ from the system one. */}
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
@@ -75,9 +78,18 @@ function RootStack() {
 function HydrationGate() {
   const hydrated = useSettings((state) => state.hydrated);
   const { colors } = useTheme();
+  const redirecting = useFirstRunRedirect(hydrated);
 
   if (!hydrated) return <View style={[styles.fill, { backgroundColor: colors.bg }]} />;
-  return <RootStack />;
+  return (
+    <View style={styles.fill}>
+      <RootStack />
+      {/* Covers the start screen until it is known that it stays, so it never flashes. */}
+      {redirecting ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]} />
+      ) : null}
+    </View>
+  );
 }
 
 /** Keeps toasts clear of the bottom bars on small screens and of the sidebar on wide ones. */
@@ -85,10 +97,12 @@ function Toasts({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const bp = useBreakpoint();
   const wide = bp === 'lg' || bp === 'xl';
+  // Onboarding stacks its two buttons, so its bar is about twice as tall.
+  const barHeight = layout.bottomBarHeight * (usePathname() === '/onboarding' ? 2 : 1);
 
   return (
     <ToastProvider
-      bottomInset={insets.bottom + (wide ? 0 : layout.bottomBarHeight)}
+      bottomInset={insets.bottom + (wide ? 0 : barHeight)}
       leftInset={insets.left + layout.sidebarWidth}
     >
       {children}
