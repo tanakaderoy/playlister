@@ -137,6 +137,44 @@ describe('buildSyncPlan additions', () => {
     expect(result.alreadyPresent).toBe(2);
   });
 
+  describe('with another release of the song in the target', () => {
+    const album = tr('album', { isrc: 'ZA1' });
+    const single: PlaylistEntry = { track: tr('single', { isrc: 'ZA1' }), position: 0 };
+
+    it('counts it as present', () => {
+      const result = plan({
+        sourceTracks: [tr('a')],
+        matches: { a: match('a', 'album', 'high', { target: album }) },
+        targetEntries: [single],
+      });
+      expect(result).toMatchObject({ toAdd: [], alreadyPresent: 1 });
+    });
+
+    it('goes by the source track for a cached match, and does not ask about it', () => {
+      const source = tr('a', { isrc: 'ZA1' });
+      const cached = match('a', 'album', 'medium', {
+        method: 'cache',
+        target: tr('album', { title: '', artists: ['Unknown Artist'] }),
+      });
+      const result = plan({
+        sourceTracks: [source],
+        matches: { a: cached },
+        targetEntries: [single],
+      });
+      expect(result).toMatchObject({ toAdd: [], alreadyPresent: 1, flagged: [] });
+    });
+
+    it('still adds it when that release was added by the job itself', () => {
+      const result = plan({
+        sourceTracks: [tr('a')],
+        matches: { a: match('a', 'album', 'high', { target: album }) },
+        targetEntries: [single],
+        ownAdds: new Set(['single']),
+      });
+      expect(result).toMatchObject({ toAdd: ['album'], alreadyPresent: 0 });
+    });
+  });
+
   it('does not flag a manual medium match', () => {
     const result = plan({
       sourceTracks: [tr('a')],
