@@ -1,16 +1,7 @@
 export { Banner, type BannerProps } from './components/Banner';
 export { BottomBar, type BottomBarProps } from './components/BottomBar';
-export {
-  Button,
-  Button,
-  type ButtonProps,
-  type ButtonProps,
-  type ButtonSize,
-  type ButtonSize,
-  type ButtonVariant,
-  type ButtonVariant,
-} from './components/Button';
-export { Card, Card, type CardProps, type CardProps } from './components/Card';
+export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './components/Button';
+export { Card, type CardProps } from './components/Card';
 export { EmptyState, type EmptyStateProps } from './components/EmptyState';
 export { Header, type HeaderProps } from './components/Header';
 export { type FeatherName, Icon, type IconProps } from './components/Icon';
@@ -38,8 +29,8 @@ export {
   type ServiceConnectCardProps,
 } from './components/ServiceConnectCard';
 export { Skeleton, type SkeletonProps, SkeletonRow } from './components/Skeleton';
-export { Switch, Switch, type SwitchProps, type SwitchProps } from './components/Switch';
-export { Text, Text, type TextProps, type TextProps } from './components/Text';
+export { Switch, type SwitchProps } from './components/Switch';
+export { Text, type TextProps } from './components/Text';
 export { TextField, type TextFieldProps } from './components/TextField';
 export { TRACK_ROW_HEIGHT, TrackRow, type TrackRowProps } from './components/TrackRow';
 export {
