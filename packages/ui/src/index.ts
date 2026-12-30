@@ -1,4 +1,22 @@
+export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './components/Button';
+export { Card, type CardProps } from './components/Card';
 export { type FeatherName, Icon, type IconProps } from './components/Icon';
+export { IconButton, type IconButtonProps } from './components/IconButton';
+export { ListRow, type ListRowProps } from './components/ListRow';
+export {
+  type MatchStatus,
+  MatchStatusChip,
+  type MatchStatusChipProps,
+} from './components/MatchStatusChip';
+export { ProgressBar, type ProgressBarProps } from './components/ProgressBar';
+export { SegmentedControl, type SegmentedControlProps } from './components/SegmentedControl';
+export {
+  SERVICE_META,
+  ServiceBadge,
+  type ServiceBadgeProps,
+  type ServiceId,
+} from './components/ServiceBadge';
+export { Switch, type SwitchProps } from './components/Switch';
 export { Text, type TextProps } from './components/Text';
 export {
   formatCount,
@@ -9,6 +27,7 @@ export {
   formatTrackDuration,
   percent,
 } from './format';
+export { chipLabel, statusForConfidence } from './status';
 export { interactionStyle, type PressState, withAlpha } from './theme/pressable';
 export { type Theme, type ThemeMode, ThemeProvider, useTheme } from './theme/ThemeProvider';
 export { type Breakpoint, useBreakpoint, useScreenPaddingX } from './theme/useBreakpoint';

@@ -1,3 +1,4 @@
+import { normalizeText } from '../match/normalize';
 import type { SyncJob } from './types';
 
 export interface NotFoundRow {
@@ -54,19 +55,6 @@ function csvField(value: string | number | undefined): string {
 export function toNotFoundCsv(rows: NotFoundRow[]): string {
   const lines = rows.map((row) => CSV_COLUMNS.map((column) => csvField(row[column])).join(','));
   return `${[CSV_COLUMNS.join(','), ...lines].join('\n')}\n`;
-}
-
-// Same steps as `normalizeText` in docs/core-domain.md §4.1.
-// TODO(#6): import it from '../match/normalize' once that module is on main.
-function normalizeText(s: string): string {
-  return s
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[&+]/g, ' and ')
-    .replace(/[’‘`']/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
 }
 
 export function slugify(name: string): string {

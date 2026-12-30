@@ -1,4 +1,5 @@
 export * from './errors';
+export * from './match/normalize';
 export type * from './match/types';
 export type * from './model';
 export type * from './providers/types';
