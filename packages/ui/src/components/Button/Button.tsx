@@ -17,6 +17,7 @@ export interface ButtonProps {
   loading?: boolean; // shows spinner, keeps width, blocks presses
   disabled?: boolean;
   fullWidth?: boolean;
+  accessibilityLabel?: string; // default `label`
   accessibilityHint?: string;
   testID?: string;
 }
@@ -69,6 +70,7 @@ export function Button({
   loading = false,
   disabled = false,
   fullWidth = false,
+  accessibilityLabel = label,
   accessibilityHint,
   testID,
 }: ButtonProps) {
@@ -86,7 +88,7 @@ export function Button({
       hitSlop={{ top: hitSlop, bottom: hitSlop }}
       android_ripple={inactive ? undefined : androidRipple(theme)}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, busy: loading }}
       aria-busy={loading}
