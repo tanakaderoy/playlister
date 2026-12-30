@@ -50,7 +50,6 @@ export function createMatchCacheStore(store: KeyValueStore, chunkSize = 500): Ma
     async clearAll() {
       for (const source of PROVIDERS) {
         for (const target of PROVIDERS) {
-          if (source === target) continue;
           const key = metaKey(source, target);
           await removeChunks(key, 0, await chunkCount(key));
           await store.remove(key);

@@ -54,6 +54,7 @@ describe('match cache store', () => {
     await cache.save('spotify', 'youtube-music', cacheOf(5));
     await cache.save('youtube-music', 'spotify', cacheOf(1));
     await cache.save('apple-music', 'spotify', cacheOf(3));
+    await cache.save('spotify', 'spotify', cacheOf(3)); // same-service copies (D22)
     await cache.clearAll();
     expect(store.keys()).toEqual([]);
   });

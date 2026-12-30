@@ -8,6 +8,7 @@ import {
   type SyncJob,
   type SyncPhase,
 } from '../sync/types';
+import { newId } from '../util/ids';
 
 const SETTINGS_KEY = 'settings';
 const LINKS_KEY = 'links';
@@ -57,9 +58,6 @@ export function createSettingsRepo(store: KeyValueStore) {
     },
   };
 }
-
-// Stand-in until `newId()` from `util/ids` (#5) is available.
-const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function createLinksRepo(store: KeyValueStore) {
   async function list(): Promise<PlaylistLink[]> {
@@ -180,7 +178,9 @@ export function createJobsRepo(store: KeyValueStore) {
     async prune(now: number, maxAgeMs = PRUNE_AGE_MS): Promise<number> {
       const stale = (await list()).filter(
         (job) =>
-          (TERMINAL_PHASES.has(job.phase) || job.phase === 'failed') &&
+          (TERMINAL_PHASES.has(job.phase) ||
+            // Unconfirmed reinserts are the only record of tracks missing from the target (D24).
+            (job.phase === 'failed' && !job.pendingReinserts?.length)) &&
           job.updatedAt < now - maxAgeMs,
       );
       // One at a time: each removal rewrites the shared index.

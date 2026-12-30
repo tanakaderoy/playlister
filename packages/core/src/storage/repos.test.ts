@@ -196,6 +196,13 @@ describe('jobs repo', () => {
     expect(await repo.get('x')).toBeNull();
   });
 
+  it('keeps an old failed job that still has tracks to reinsert', async () => {
+    const repo = createJobsRepo(new MemoryStore());
+    const pendingReinserts = [{ trackId: 'a', position: 0 }];
+    await repo.save({ ...job('failed', 'failed', 0), pendingReinserts });
+    expect(await repo.prune(30 * DAY)).toBe(0);
+  });
+
   it('prunes only old terminal or failed jobs', async () => {
     const store = new MemoryStore();
     const repo = createJobsRepo(store);
