@@ -95,6 +95,8 @@ export interface SyncJob {
   /** D24: cancelled mid-removal; restore missing tracks, then become 'cancelled'. */
   cancelRequested?: boolean;
   addCursor: number;
+  /** When a write was last attempted, whether or not it succeeded. Reads wait for it to settle. */
+  lastWriteAt?: number;
 
   resumeAt?: number;
   quota?: { day: string; unitsUsed: number };
@@ -106,6 +108,8 @@ export interface SyncJob {
   reviewDone?: boolean;
   /** D13: verifying re-queues missing tracks at most once. */
   verifyRetried?: boolean;
+  /** D13: verifying found tracks missing and is reading the target a second time. */
+  verifyReread?: boolean;
   /** D13: target not_found during adding restarts resolution at most once. */
   notFoundRestarted?: boolean;
   /** D13: when true, the next reading_target -> matching -> planning pass rebuilds the plan from stored matches. */
@@ -163,4 +167,6 @@ export interface EngineDeps {
   /** True when Google is connected AND settings.ytAutoFallback is on. */
   canSwitchToDataApi: () => Promise<boolean>;
   onEvent?: (event: EngineEvent) => void;
+  /** Abortable wait. Defaults to a timer. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }

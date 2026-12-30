@@ -66,6 +66,7 @@ function makeDeps(providers: FakeProvider[], store = new MemoryStore()) {
     store,
     matchCache: createMatchCacheStore(store),
     now: () => NOW,
+    sleep: async () => {},
     canSwitchToDataApi: async () => false,
   };
   return { store, deps };
@@ -150,12 +151,12 @@ describe('800-track run', () => {
     expect(await createJobsRepo(deps.store).get('job')).toEqual(job);
   });
 
-  it('fails at the unimplemented removing phase without review', async () => {
+  it('goes straight to the writes without review', async () => {
     const { deps } = bigRun();
     const job = await run(newJob({}, { reviewBeforeApply: false }), deps);
 
-    expect(job).toMatchObject({ phase: 'failed', resumePhase: 'removing' });
-    expect(job.error?.message).toBe('not implemented: removing');
+    expect(job.phase).toBe('completed');
+    expect(job.stats).toMatchObject({ added: 780, unmatched: 22 });
   });
 
   it('searches a cached uncertain match again unless it is already in the target', async () => {
