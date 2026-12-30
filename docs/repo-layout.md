@@ -186,7 +186,7 @@ playlister/
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true, "defaultBranch": "main" },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/.expo", "!**/coverage", "!apps/app/android", "!**/test/fixtures"]
+    "includes": ["**", "!**/dist", "!**/.expo", "!**/coverage", "!apps/app/android", "!**/test/fixtures", "!**/*.md"]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": {

@@ -72,13 +72,15 @@ Toolchain: Node 24 and Yarn 4 via Corepack (`corepack enable`).
 - [x] `main` is protected: changes go through PRs
 - [x] Human setup: GCP project `playlister-54e276` (YouTube API on), Netlify site `playlister-app`, Spotify app; repo vars `NETLIFY_SITE_ID`, `EXPO_PUBLIC_SPOTIFY_CLIENT_ID`
 - [x] Human setup: `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`, Android keystore secrets, `WEB_ORIGIN` variable
-- [ ] Human setup: Google OAuth client (#47, M2), required CI check (#29)
-- [ ] Human setup, M1: confirm the Spotify allowlist; provide a public Apple Music `pl.u-…` link (#35)
+- [x] `verify` is a required check on `main` (#29)
+- [ ] Human setup: Google OAuth client (#47, M2)
+- [x] Human setup, M1: Spotify allowlist confirmed
+- [ ] Human setup, M1: provide a public Apple Music `pl.u-…` link (#35)
 - [ ] Phase 2 — engineering, M0:
-  - [ ] Wave 1: #3
-  - [ ] Wave 2: #4, #14, #26
-  - [ ] Wave 3: #5, #6, #10, #11, #15, #16, #23, #29
-  - [ ] Wave 4: #7, #8, #17, #18, #19, #20, #24, #25, #28
+  - [x] Wave 1: #3
+  - [x] Wave 2: #4, #14, #26
+  - [ ] Wave 3: done #5, #6, #10, #11, #15, #16, #29 · in review #23
+  - [ ] Wave 4: in progress #7, #8, #17, #18, #19, #20, #25 · waiting for #23: #24, #28
   - [ ] Wave 5: #9, #21, #22, #27
   - [ ] Wave 6: #12
   - [ ] Wave 7: #13
