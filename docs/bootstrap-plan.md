@@ -78,8 +78,8 @@ Toolchain: Node 24 and Yarn 4 via Corepack (`corepack enable`).
 - [ ] Human setup, M1: provide a public Apple Music `pl.u-…` link (#35)
 - [x] Phase 2 — engineering, M0 (#3–#29), complete 2026-12-30. Signed APKs build in GitHub Actions
 - [ ] Phase 2 — engineering, M1:
-  - [x] Services: #30, #31, #32, #33, #34, #35 (Spotify sign-in still to be tried with a real account)
+  - [x] Services: #30, #31, #32, #33, #34, #35. Spotify sign-in works on the web with a real account; Android is still to be tried
   - [x] Re-sync coverage: #45
-  - [ ] In progress: #36, #37
-  - [ ] Next: #38 and #42, then #39, #40, #43, #44, #41
+  - [x] App: #36–#44, and #119 (a chosen target playlist is never replaced)
+  - [ ] Follow-ups: #122
   - [ ] Manual end-to-end test: #46
