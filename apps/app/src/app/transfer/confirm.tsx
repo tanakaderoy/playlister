@@ -92,10 +92,7 @@ export default function ConfirmTransferScreen() {
   };
   const connected = targetProvider !== 'spotify' || spotify === 'connected';
 
-  /**
-   * A playlist that is gone would make the engine look for another one by link or name, so a chosen
-   * playlist is checked before the job exists.
-   */
+  /** A chosen playlist is checked before the job exists, so that the user can still pick another. */
   async function checkTarget(playlistId: string) {
     const provider = getProvider(target.provider);
     const playlist = await signedInCall(provider, () =>

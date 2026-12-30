@@ -470,6 +470,7 @@ describe('target resolution', () => {
       target: {
         id: 'spotify',
         getPlaylist: () => Promise.reject(new Error('unused')),
+        isInLibrary: () => Promise.reject(new Error('unused')),
         findPlaylistsByName: async () => [
           playlist('spotify', 'unknown'),
           { ...playlist('spotify', 'one'), trackCount: 1 },
@@ -493,39 +494,61 @@ describe('target resolution', () => {
     expect(callsTo(target, 'findPlaylistsByName')).toHaveLength(1);
   });
 
-  it('keeps the playlist chosen by the user, or looks it up again if it is gone', async () => {
+  it('does not offer a linked playlist that was removed from the library', async () => {
+    const { deps, target } = setup({
+      source: [],
+      targetOpts: { playlists: [owned('removed', 3), owned('kept', 1)] },
+    });
+    await link(deps, 'removed');
+    target.unfollow('removed');
+    const job = await resolve(deps);
+
+    // Still readable, as on Spotify.
+    await expect(target.getPlaylist({ provider: 'spotify', id: 'removed' })).resolves.toBeDefined();
+    expect(job.target).toMatchObject({ playlistId: 'kept', resolvedBy: 'name' });
+  });
+
+  it('keeps the playlist chosen by the user', async () => {
     const make = () =>
       setup({ source: [], targetOpts: { playlists: [owned('small', 1), owned('big', 3)] } }).deps;
     const chosen = { playlistId: 'small', create: false, resolvedBy: 'user' } as const;
     expect((await resolve(make(), newJob(chosen))).target).toMatchObject(chosen);
-
-    const gone = await resolve(make(), newJob({ ...chosen, playlistId: 'deleted' }));
-    expect(gone.target).toMatchObject({ playlistId: 'big', resolvedBy: 'name' });
   });
 
-  it.each(['name lookup', 'link', 'user choice'])(
-    'never uses the source as its own target (%s)',
-    async (via) => {
-      const spotify = new FakeProvider({
-        id: 'spotify',
-        playlists: [{ playlist: playlist('spotify', 'src'), entries: catalog(2) }],
+  it.each(['name lookup', 'link'])('never uses the source as its own target (%s)', async (via) => {
+    const spotify = new FakeProvider({
+      id: 'spotify',
+      playlists: [{ playlist: playlist('spotify', 'src'), entries: catalog(2) }],
+    });
+    const { deps } = makeDeps([spotify]);
+    if (via === 'link') {
+      await createLinksRepo(deps.store).upsert({
+        source: { provider: 'spotify', playlistId: 'src' },
+        target: { provider: 'spotify', playlistId: 'src' },
+        name: 'Mix',
       });
-      const { deps } = makeDeps([spotify]);
-      if (via === 'link') {
-        await createLinksRepo(deps.store).upsert({
-          source: { provider: 'spotify', playlistId: 'src' },
-          target: { provider: 'spotify', playlistId: 'src' },
-          name: 'Mix',
-        });
-      }
-      const chosen =
-        via === 'user choice'
-          ? ({ playlistId: 'src', create: false, resolvedBy: 'user' } as const)
-          : {};
-      const job = await resolve(deps, newJob(chosen, {}, 'spotify'));
+    }
+    const job = await resolve(deps, newJob({}, {}, 'spotify'));
 
-      expect(job.target.playlistId).toBeUndefined();
-      expect(job.target.create).toBe(true);
-    },
-  );
+    expect(job.target.playlistId).toBeUndefined();
+    expect(job.target.create).toBe(true);
+  });
+
+  it('fails when the user chose the source as its own target', async () => {
+    const spotify = new FakeProvider({
+      id: 'spotify',
+      playlists: [{ playlist: playlist('spotify', 'src'), entries: catalog(2) }],
+    });
+    const { deps } = makeDeps([spotify]);
+    const chosen = { playlistId: 'src', create: false, resolvedBy: 'user' } as const;
+    const job = await runJob(newJob(chosen, {}, 'spotify'), deps, {
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    });
+
+    expect(job).toMatchObject({ phase: 'failed', error: { code: 'invalid_input' } });
+    expect(job.target).toMatchObject(chosen);
+    expect(callsTo(spotify, 'createPlaylist')).toHaveLength(0);
+    expect(callsTo(spotify, 'addTracks')).toHaveLength(0);
+  });
 });

@@ -66,6 +66,8 @@ export class FakeProvider implements MusicProvider {
   private readonly staleReads: FakeProviderOptions['staleReads'];
   /** The playlists as they were before each write. */
   private readonly past: Array<{ until: number; playlists: Map<string, Stored> }> = [];
+  /** Playlists the user removed from their library. */
+  private readonly unfollowed = new Set<string>();
   private entryCounter = 0;
   private playlistCounter = 0;
 
@@ -105,6 +107,15 @@ export class FakeProvider implements MusicProvider {
     return this.entries(this.stored(playlistId));
   }
 
+  /** Test helper: like Spotify, `getPlaylist` and `getEntries` still find the playlist. */
+  unfollow(playlistId: string): void {
+    this.unfollowed.add(playlistId);
+  }
+
+  private library(): Stored[] {
+    return [...this.visible().values()].filter((s) => !this.unfollowed.has(s.playlist.id));
+  }
+
   private entries({ items }: Stored): PlaylistEntry[] {
     return items.map((item, position) => ({
       track: copyTrack(item.track),
@@ -116,7 +127,7 @@ export class FakeProvider implements MusicProvider {
   async listPlaylists(cursor: string | null, signal?: AbortSignal): Promise<Page<Playlist>> {
     return this.call('listPlaylists', [cursor, signal], signal, () =>
       this.page(
-        [...this.visible().values()].map((stored) => this.meta(stored)),
+        this.library().map((stored) => this.meta(stored)),
         cursor,
       ),
     );
@@ -145,10 +156,16 @@ export class FakeProvider implements MusicProvider {
   async findPlaylistsByName(name: string, signal?: AbortSignal): Promise<Playlist[]> {
     return this.call('findPlaylistsByName', [name, signal], signal, () => {
       const wanted = normalizePlaylistName(name);
-      return [...this.visible().values()]
+      return this.library()
         .filter((s) => s.playlist.isOwned && normalizePlaylistName(s.playlist.name) === wanted)
         .map((s) => this.meta(s));
     });
+  }
+
+  async isInLibrary(playlistId: string, signal?: AbortSignal): Promise<boolean> {
+    return this.call('isInLibrary', [playlistId, signal], signal, () =>
+      this.library().some((s) => s.playlist.id === playlistId),
+    );
   }
 
   async createPlaylist(input: CreatePlaylistInput, signal?: AbortSignal): Promise<Playlist> {

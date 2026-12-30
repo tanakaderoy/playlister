@@ -83,11 +83,19 @@ export function isSourcePlaylist(
   return source.provider === targetProvider && source.playlistId === playlistId;
 }
 
-/** The first linked target playlist that still exists and the owned playlists with the source's name. */
+/** An existing playlist that the user picked as the target. The job writes to it or to nothing. */
+export function isChosenPlaylist(target: SyncTarget): boolean {
+  return target.resolvedBy === 'user' && !target.create;
+}
+
+/**
+ * The first linked target playlist that is still in the user's library, and the owned playlists with
+ * the source's name.
+ */
 export async function findExistingTarget(args: {
   links: PlaylistLink[];
   source: { provider: ProviderId; playlistId: string; name: string };
-  target: Pick<MusicProvider, 'id' | 'getPlaylist' | 'findPlaylistsByName'>;
+  target: Pick<MusicProvider, 'id' | 'getPlaylist' | 'findPlaylistsByName' | 'isInLibrary'>;
   signal?: AbortSignal;
 }): Promise<{ linked?: { link: PlaylistLink; playlist: Playlist }; byName: Playlist[] }> {
   const { links, source, target, signal } = args;
@@ -102,6 +110,8 @@ export async function findExistingTarget(args: {
   );
   let linked: { link: PlaylistLink; playlist: Playlist } | undefined;
   for (const link of candidates) {
+    // A service may still return a playlist that the user has removed (Spotify).
+    if (!(await target.isInLibrary(link.target.playlistId, signal))) continue;
     try {
       const ref = { provider: target.id, id: link.target.playlistId };
       linked = { link, playlist: await target.getPlaylist(ref, signal) };

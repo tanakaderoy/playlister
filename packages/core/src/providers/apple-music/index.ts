@@ -46,6 +46,7 @@ export function createAppleMusicProvider(ctx: ProviderContext): MusicProvider {
 
     listPlaylists: async () => ({ items: [], next: null }),
     findPlaylistsByName: async () => [],
+    isInLibrary: async () => false,
 
     async getPlaylist(ref, signal) {
       const res = await callFunction<ApplePlaylistResponse>(

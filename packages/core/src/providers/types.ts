@@ -72,6 +72,8 @@ export interface MusicProvider {
   ): Promise<Page<PlaylistEntry>>;
   /** Owned playlists whose normalizedName equals normalizePlaylistName(name). */
   findPlaylistsByName(name: string, signal?: AbortSignal): Promise<Playlist[]>;
+  /** Whether `listPlaylists` still includes the playlist. `getPlaylist` may find one it does not. */
+  isInLibrary(playlistId: string, signal?: AbortSignal): Promise<boolean>;
   createPlaylist(input: CreatePlaylistInput, signal?: AbortSignal): Promise<Playlist>;
   /** Append ids in order (length ≤ maxAddBatch). Optional insert position (Spotify only). */
   addTracks(
