@@ -49,6 +49,6 @@ Mapping → `Track`: `{ id, provider: 'apple-music', title: name, artists: split
 
 ## 6. Uncertainties
 1. **User-shared playlists (`pl.u-…`)** have not been verified against the catalog endpoint; they are expected to work if the user enabled sharing ("Show on My Profile and in Search" / shared link). First implementation ticket must test with a real `pl.u-` link; if it fails, try `GET /v1/catalog/{sf}/playlists/{id}?l=en-US&extend=…` or report unsupported.
-2. Pagination with `next` was observed on search results; on a > 100-track playlist the `next` field is expected but not yet observed (test playlist had 50 tracks). Implementation must fall back to `offset += data.length` while `data.length === limit`.
+2. Resolved: `next` appears on playlists over 100 tracks (seen on a 150-track one) and is absent on the last page, even a full one. An offset past the end is a 404, so never guess another page from `data.length === limit`. `meta.total` was not returned.
 3. Apple may change the bundle file name pattern, move the token, or block datacenter IPs. All scraping logic is isolated and covered by a fixture-based unit test (store a trimmed HTML + JS fixture, not the 3 MB file).
 4. Terms of use: unofficial and unsupported by Apple. Personal, read-only use of public playlists.
