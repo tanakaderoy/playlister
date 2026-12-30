@@ -309,6 +309,7 @@ export interface MatchReviewRowProps {
   onPickAlternative: () => void;    // opens Sheet listing alternatives + search field
   onSkip: () => void;
   onUndo?: () => void;
+  layout?: 'detail';                // list/detail pane: always a card, tracks side by side if they fit
   testID?: string;
 }
 ```
@@ -321,7 +322,7 @@ export interface MatchReviewRowProps {
      - the title in `bodyStrong`
      - "Artist · Album · 3:42" in `footnote`, `textMuted`
      The candidate block has a `surfaceSunken` fill, radius `radii.md` and padding `space.md`. Any part that differs from the source (artist, or duration off by more than 5 s) is shown in `warning` color with weight 600.
-  3. Action row (`space.md` above), equal-width buttons with gap `space.sm`: secondary sm "Skip", secondary sm "Other match…", primary sm "Use this". When `candidate` is undefined, the actions are secondary "Skip" and primary "Search…" (opens the alternatives Sheet in search mode).
+  3. Action row (`space.md` above), equal-width buttons with gap `space.sm`: secondary sm "Skip", secondary sm "Other match…", primary sm "Use this". When `candidate` is undefined (nothing reached the 0.70 medium threshold), the chip is `notFound` and the actions are secondary "Skip" and primary "Other match…" if there are weaker `alternatives` to choose from, else "Search…" (opens the alternatives Sheet in search mode). A weaker match is never offered on the card itself.
 - **Wide layout (≥ md):** a single row inside a list group, `minHeight: 88`, grid columns `1fr 24px 1fr auto auto`. The source sits on the left, an `arrow-right` icon in the middle, the candidate on the right, then the MatchStatusChip, and the actions are IconButtons with text tooltips (`check` Use this, `search` Other match, `skip-forward` Skip) or sm buttons when the width is ≥ 1120.
 - **Decided state:** the card collapses to a 56 row: a check or skip icon, "Using *Title* by Artist" or "Skipped", and a ghost sm "Undo". Animate height over `duration.base` with `easing.standard` (instant when reduced motion is on).
 - **A11y:**
@@ -418,7 +419,7 @@ export interface SegmentedControlProps<T extends string> {
 }
 ```
 
-- **Layout:** the track is 40 tall with `surfaceSunken` fill, `radii.pill`, padding `space.xxs` and a 1 px `border`. The segments share the width equally. The label is `subhead`, with the optional count in numeric `caption` after it ("Low · 9").
+- **Layout:** the track is 40 tall with `surfaceSunken` fill, `radii.pill`, padding `space.xxs` and a 1 px `border`. When stretched, each segment takes the width of its label plus an equal share of the rest, so that long labels with counts fit on a phone; otherwise the segments are as wide as the widest label. The label is `subhead`, with the optional count in numeric `caption` after it ("Low · 9").
 - **Selected thumb:** `surface` fill (`surfaceRaised` in dark), `radii.pill`, `shadow(1)`, label `text` weight 600. Unselected labels are `textMuted`. The thumb slides over `duration.base` with `easing.standard`.
 - **Hit target:** the 40 visual height plus `hitSlop` vertical 4 reaches 48.
 - **A11y:** the container has `accessibilityRole="tablist"`. Each segment has `accessibilityRole="tab"` and `accessibilityState={{ selected }}`. On web, arrow keys move the selection.

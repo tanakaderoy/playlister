@@ -40,7 +40,7 @@ export function reviewLabel(
 ): string {
   const position = index !== undefined && total !== undefined ? `Track ${index} of ${total}: ` : '';
   const match = candidate
-    ? `Best match: ${candidate.title} by ${candidate.artist}, ${percent(candidate.confidence).replace('%', ' percent')}.`
+    ? `Best match: ${candidate.title}${candidate.artist ? ` by ${candidate.artist}` : ''}, ${percent(candidate.confidence).replace('%', ' percent')}.`
     : 'No match found.';
   return `${position}${source.title} by ${source.artist}. ${match}`;
 }

@@ -27,9 +27,11 @@ import {
   serviceName,
 } from '../../../components/job/phaseLabels';
 import { ReviewPromptCard } from '../../../components/job/ReviewPromptCard';
+import { useConfirmReview } from '../../../components/review/useConfirmReview';
 import { toServiceId } from '../../../lib/services';
 import { type ConnState, useConnections } from '../../../state/connections';
 import { useJobs } from '../../../state/jobs';
+import { useReview } from '../../../state/review';
 import { runner } from '../../../sync/runner';
 import { useJob } from '../../../sync/useJob';
 
@@ -60,6 +62,8 @@ function JobScreen({ jobId }: { jobId: string }) {
   const bp = useBreakpoint();
   const spotify = useConnections((state) => state.spotify);
   const { job, progress, etaSeconds, running } = useJob(jobId);
+  const finishReview = useConfirmReview(jobId);
+  const chosen = useReview((state) => Object.keys(state.byJob[jobId] ?? {}).length > 0);
   const waiting = useLasting(!!job && isRunnable(job) && !running, WAITING_AFTER_MS);
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<'stop' | 'giveUp' | null>(null);
@@ -183,7 +187,9 @@ function JobScreen({ jobId }: { jobId: string }) {
             count={needsReview}
             ready={atReview}
             onReview={review}
-            onFinish={() => run(runner.confirmReview(jobId, {}))}
+            hasChoices={chosen}
+            finishing={finishReview.confirming || !finishReview.ready}
+            onFinish={() => finishReview.confirm()}
           />
         ) : null}
         <Text variant="footnote" color="textMuted" align="center">

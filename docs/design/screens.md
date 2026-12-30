@@ -362,7 +362,7 @@ Same as 4.1, titled "Copy to". The source service is hidden. Apple Music shows d
 │ is saved.                            │
 └──────────────────────────────────────┘
 ```
-- **Behavior:** writing does not wait for review. Confident matches are written as they arrive. Review decisions are queued as an extra final write batch. When the job reaches `done` with no unreviewed items, it auto-navigates (`replace`) to Result. If there are unreviewed items, the panel shows "Done, except 14 to review" with primary "Review 14 tracks" and ghost "Finish without them".
+- **Behavior:** writing does not wait for review. Confident matches are written as they arrive. Review decisions are queued as an extra final write batch. When the job reaches `done` with no unreviewed items, it auto-navigates (`replace`) to Result. If there are unreviewed items, the panel shows "Done, except 14 to review" with primary "Review 14 tracks" and ghost "Finish without reviewing" (undecided likely matches are added as suggested, undecided not-found tracks are skipped).
 - **Paused for quota (Google backend):**
   ```
   │ ┌──────────────────────────────────┐ │
@@ -414,7 +414,7 @@ Same as 4.1, titled "Copy to". The source service is hidden. Apple Music shows d
 │ │ [Skip]            [Search…]      │ │
 │ └──────────────────────────────────┘ │
 ├──────────────────────────────────────┤
-│ [  Done reviewing (9 left skip)  ]   │  primary; label "Done" when 0 left
+│ [  Done reviewing (5 skipped)    ]   │  primary; label "Done" when none would be skipped
 └──────────────────────────────────────┘
 ```
 - **Filters:**
@@ -429,7 +429,7 @@ Same as 4.1, titled "Copy to". The source service is hidden. Apple Music shows d
   - Footer primary "Use selected".
 - **Empty (filter has nothing):** EmptyState `check-circle` "Nothing to review" / "Every track matched with high confidence." with action "Back to progress".
 - **Loading:** SkeletonRow `card` × 3.
-- **Done reviewing:** undecided items are skipped (counted as "Not added"). Toast: "9 tracks skipped. You can review them from the result."
+- **Done reviewing:** undecided likely matches are added as suggested; undecided not-found tracks are skipped (counted as "Not added"). The number on the button and in the toast counts only the skipped ones: "5 tracks skipped. You can review them from the result."
 - **Wide:** `wide` width, list/detail layout. The left column (380) holds a compact list of rows (status chip, title, artist), with the selected row highlighted. The right column holds the full MatchReviewRow comparison as a larger side-by-side view, plus the alternatives inline (no Sheet). Keyboard: `j`/`k` or ↓/↑ move, `a` accepts, `s` skips, `o` opens other matches. The shortcuts are listed in a `footnote` under the header.
 
 ## 7. Result summary (`/job/[jobId]/result`)
