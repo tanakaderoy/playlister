@@ -10,6 +10,7 @@ export type * from './model';
 export * from './providers/apple-music';
 export * from './providers/apple-music/map';
 export * from './providers/apple-music/url';
+export * from './providers/fake';
 export type * from './providers/types';
 export type * from './storage';
 export * from './storage/matchCache';
@@ -21,7 +22,9 @@ export {
   createSettingsRepo,
   TERMINAL_PHASES,
 } from './storage/repos';
+export * from './sync/engine';
 export * from './sync/export';
+export * from './sync/job';
 export * from './sync/plan';
 export * from './sync/progress';
 export * from './sync/review';
