@@ -128,6 +128,10 @@ export function createSpotifyReads(ctx: ProviderContext, get: SpotifyGet) {
     return playlists.filter((p) => p.isOwned && normalizePlaylistName(p.name) === wanted);
   }
 
+  async function isInLibrary(playlistId: string, signal?: AbortSignal): Promise<boolean> {
+    return (await allPlaylists(signal)).some((p) => p.id === playlistId);
+  }
+
   /** For writes: a created playlist must show up in the next search by name. */
   function invalidatePlaylistCache(): void {
     cache = undefined;
@@ -139,6 +143,7 @@ export function createSpotifyReads(ctx: ProviderContext, get: SpotifyGet) {
     getPlaylist,
     getEntries,
     findPlaylistsByName,
+    isInLibrary,
     invalidatePlaylistCache,
   };
 }

@@ -179,6 +179,8 @@ export interface MusicProvider {
   getEntries(playlistId: string, cursor: string | null, signal?: AbortSignal): Promise<Page<PlaylistEntry>>;
   /** Owned playlists whose normalizedName equals normalizePlaylistName(name). */
   findPlaylistsByName(name: string, signal?: AbortSignal): Promise<Playlist[]>;
+  /** Whether listPlaylists still includes the playlist. getPlaylist may find one it does not. */
+  isInLibrary(playlistId: string, signal?: AbortSignal): Promise<boolean>;
   createPlaylist(input: CreatePlaylistInput, signal?: AbortSignal): Promise<Playlist>;
   /** Append ids in order (length ≤ maxAddBatch). Optional insert position (Spotify only). */
   addTracks(playlistId: string, trackIds: string[], opts?: { position?: number }, signal?: AbortSignal): Promise<{ snapshot?: string }>;
@@ -473,7 +475,7 @@ Phase details (each `step()` = one bounded network batch, then persist):
 
 | Phase | One step does | Exit |
 |---|---|---|
-| `resolving_target` | link lookup → verify via `getPlaylist`; else `findPlaylistsByName`; 0 → `create=true`; 1 → use; >1 → pick max `trackCount` (UI may override before start) | `reading_source` |
+| `resolving_target` | a chosen playlist → verify via `getPlaylist`, `failed` if gone. Otherwise link lookup → verify via `isInLibrary` and `getPlaylist`; else `findPlaylistsByName`; 0 → `create=true`; 1 → use; >1 → pick max `trackCount` (UI may override before start) | `reading_source` |
 | `reading_source` | `getEntries(source, sourceCursor)`; append | when `next === null`: dedupe source, fill `matchQueue` |
 | `reading_target` | `getEntries(target, targetCursor)` | when done |
 | `matching` | take ≤ `maxSearchBatch` ids from `matchQueue` (cache hits are resolved without network, unlimited per step; a cached `medium` match that is not in the target yet is searched again, so that review can show it); `searchBatch`; score; re-queue `remaining` | queue empty |
@@ -488,7 +490,9 @@ Idempotency guards:
 
 Reads after writes: a service may still show the old state for a moment. `lastWriteAt` is set on every write attempt, also one that failed or was aborted, and on resume into `adding`/`removing` (the app may have died before recording it). The first page of `reading_target` and `verifying`, the create guard's name lookup and the `not_found` confirmation wait until 5 s after it, with an abortable sleep.
 
-`not_found` on the target: confirm with `getPlaylist` first. Only if that also says `not_found` is the target resolved again (§9). If the playlist is there, the job is `failed` with the original error and keeps `target`, `linkId` and `pendingReinserts`, so a retry re-reads the target and restores what is missing.
+Chosen playlist: a target with `resolvedBy: 'user'` and `create: false` is the existing playlist the user saw on the confirm screen. The job writes to it or to nothing. If it is gone, in any phase, the job is `failed` with `not_found`; a retry checks the same playlist again. Nothing is created, and no other playlist is looked up. It keeps `pendingReinserts`, so a retry can restore them if the playlist is back, and a cancel still ends `cancelled`. A chosen playlist that is the source playlist fails with `invalid_input` (D22).
+
+`not_found` on the target: confirm with `getPlaylist` first. Only if that also says `not_found` is a target that the user did not choose resolved again (§9). If the playlist is there, the job is `failed` with the original error and keeps `target`, `linkId` and `pendingReinserts`, so a retry re-reads the target and restores what is missing.
 
 Reinsert safety (Spotify): removing one duplicate deletes every occurrence of a track, so an interruption before the reinsert could lose it.
 - When a plan is stored, set `pendingReinserts = plan.reinserts`. `runJob` persists this before any DELETE. Drop each entry only after its reinsert succeeds.
@@ -585,7 +589,7 @@ export async function errorFromResponse(res: Response, provider: ProviderId): Pr
 Engine reactions:
 - `quota_exceeded` → `waiting_quota`, `resumeAt` = Spotify `Retry-After` / YT next midnight America/Los_Angeles (+1 min).
 - `cookie_invalid` or `backend_unavailable` from YT writes twice consecutively → if Google connected: set `ytBackend='data-api'`, emit banner event, continue; else `needs_auth`.
-- `not_found` on target in `adding`, confirmed by `getPlaylist` (§7.2) → clear link, set `target.create = true`, restart at `resolving_target` (once).
+- `not_found` on target in `adding`, confirmed by `getPlaylist` (§7.2) → clear link, set `target.create = true`, restart at `resolving_target` (once). A playlist the user chose → `failed` instead (§7.2).
 - `forbidden` on Spotify → `failed` with message "Your Spotify account isn't on this app's allowlist (Spotify Personal tier allows 5 users)".
 
 ## 10. Testing requirements
