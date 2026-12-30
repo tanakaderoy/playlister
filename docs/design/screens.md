@@ -293,8 +293,8 @@ Same as 4.1, titled "Copy to". The source service is hidden. Apple Music shows d
 │ │ what's missing.                  │ │
 │ └──────────────────────────────────┘ │
 │ ◉ Update "Late Night Jazz"  RECOMMENDED│  radio Card
-│   Adds missing tracks, removes       │
-│   duplicates. Keeps your order.      │
+│   Adds missing tracks. Keeps your    │
+│   order.                             │
 │ ○ Create a new playlist              │  radio Card
 │   Name [ Late Night Jazz          ]  │  TextField (only when selected)
 │ ○ Pick another existing playlist ›   │  opens Sheet with PlaylistRow list
@@ -315,7 +315,7 @@ Same as 4.1, titled "Copy to". The source service is hidden. Apple Music shows d
 │ │ Into: Late Night Jazz (update)   │ │
 │ └──────────────────────────────────┘ │
 │ OPTIONS                              │
-│ Remove duplicates in target   [on ]  │  ListRow + Switch
+│ Remove duplicates in target   [off]  │  ListRow + Switch, off by default
 │ Ask me about uncertain matches[on ]  │  off = auto-skip low confidence
 │ Write method   Cookie (fast)      ›  │  YT target only → Settings
 │                                      │

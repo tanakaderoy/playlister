@@ -9,7 +9,7 @@ Visual direction: **"Ink & Indigo"**. Neutral ink-grey surfaces, one indigo prim
 1. **Progress is the product.** Every long operation shows its phase, counts (`312 / 812`), a percentage bar and an honest ETA. Never show an indeterminate spinner for more than 2 s when a count is known.
 2. **Nothing is lost, everything resumes.** Closing the app, losing the network or running out of quota pauses work. It never fails it. Say what was saved and when it continues.
 3. **Show the doubt.** Matching is fuzzy. Low-confidence and unmatched tracks get a short review list. The user never has to read 800 rows; the app shows only the 20 that need a decision.
-4. **Safe by default.** Updating an existing playlist only adds tracks and removes exact duplicates the app added. Anything destructive (disconnect, clear data, remove tracks) asks for confirmation and names what will happen.
+4. **Safe by default.** Updating an existing playlist only adds tracks. Duplicates already in the target are removed only when the user turns that option on. Anything destructive (disconnect, clear data, remove tracks) asks for confirmation and names what will happen.
 5. **One primary action per screen.** Each screen has exactly one filled `primary` button. Everything else uses the secondary, ghost or text style.
 6. **Mobile-first, desktop-generous.** Design at 360–430 px wide first. At `md` and above, use extra width for side-by-side panes (list + detail). Do not stretch rows to 1400 px.
 7. **Quiet color.** Color carries meaning (status, focus, the primary action). Decoration is neutral. Service accents are ≤ 12 px dots or 3 px stripes, and always sit next to the service's name in text.
