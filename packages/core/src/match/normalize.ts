@@ -25,15 +25,21 @@ export interface ParsedTitle {
 }
 
 export function normalizeText(s: string): string {
-  return s
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[&+]/g, ' and ')
-    .replace(/[’‘`]/g, "'")
-    .replace(/'/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+  return (
+    s
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/[&+]/g, ' and ')
+      .replace(/[’‘`]/g, "'")
+      .replace(/'/g, '')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+      // A mark with no letter or number to sit on (e.g. an emoji variation selector).
+      .replace(/(?<![\p{L}\p{N}]\p{M}*)\p{M}+/gu, '')
+      .replace(/ +/g, ' ')
+      .trim()
+  );
 }
 
 /** Matches `source` only when it is not part of a longer word. */
@@ -99,14 +105,19 @@ function cleanYouTubeTitle(rawTitle: string, artists: string[]): string {
   return noiseAt === -1 ? title : segments.slice(0, noiseAt).join('|');
 }
 
-const FEATURED = /\s*[([]?\s*(?:feat\.?|ft\.?|featuring|with)\s+([^)\]]+)[)\]]?/i;
+/** `(feat. X)`, `[with X]`: the only forms in which `with` introduces a credit. */
+const BRACKETED_FEATURED = /[([]\s*(?:feat\.?|ft\.?|featuring|with)\s+([^)\]]+)[)\]]?/.source;
+/** `feat. X`: the credit ends at a dash separator or a bracket. */
+const TRAILING_FEATURED =
+  /(?<![p{L}p{N}])(?:feat\.?|ft\.?|featuring)\s+((?:(?!\s+[-–—]\s)[^()[\]])+)/.source;
+const FEATURED = new RegExp(`\\s*(?:${BRACKETED_FEATURED}|${TRAILING_FEATURED})`, 'iu');
 const FEATURED_SEPARATOR = /,| & | and | x /i;
 
 function extractFeatured(rawTitle: string): { title: string; featured: string[] } {
   let title = rawTitle;
   const featured: string[] = [];
   for (let match = FEATURED.exec(title); match; match = FEATURED.exec(title)) {
-    const names = (match[1] ?? '').split(FEATURED_SEPARATOR).map(normalizeText);
+    const names = (match[1] ?? match[2] ?? '').split(FEATURED_SEPARATOR).map(normalizeText);
     featured.push(...names.filter(Boolean));
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length);
   }
@@ -116,6 +127,7 @@ function extractFeatured(rawTitle: string): { title: string; featured: string[] 
 const NEUTRAL = [
   'remaster(?:ed)?(?: \\d{4})?',
   '\\d{4} remaster(?:ed)?',
+  '(?:\\d{4} )?remastered version(?: \\d{4})?',
   'radio edit',
   'single version',
   'album version',
@@ -146,7 +158,9 @@ export function parseTitle(rawTitle: string, artists: string[], provider: Provid
     .replace(BRACKETED_NEUTRAL, ' ')
     .replace(DASHED_NEUTRAL, '')
     .replace(BRACKETED, (segment) => (findTags(segment).size > 0 ? segment : ' '));
-  return { core: normalizeText(stripped), featured, tags };
+  // A non-empty title never yields an empty core.
+  const core = normalizeText(stripped) || normalizeText(rawTitle) || rawTitle.trim().toLowerCase();
+  return { core, featured, tags };
 }
 
 const ARTIST_SEPARATOR = /,| & | and | x | feat\. | ft\. /i;

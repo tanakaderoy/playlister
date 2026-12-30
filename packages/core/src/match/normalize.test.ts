@@ -88,6 +88,25 @@ const rows: Row[] = [
   { input: 'Song | Part 2', core: 'song part 2', provider: yt },
   { input: 'Artist – Song', core: 'song', provider: yt, artists: ['Artist'] },
   { input: 'Artist - Song', core: 'artist song', artists: ['Artist'] },
+  { input: 'Stay With Me', core: 'stay with me' },
+  { input: 'With or Without You', core: 'with or without you' },
+  { input: 'Soft Rock', core: 'soft rock' },
+  { input: 'Left Behind', core: 'left behind' },
+  { input: 'Defeat the Purpose', core: 'defeat the purpose' },
+  { input: 'Gift of Love', core: 'gift of love' },
+  { input: 'Song ft. A - Live at X', core: 'song live at x', featured: ['a'], tags: ['live'] },
+  { input: 'Song feat. A – Live', core: 'song live', featured: ['a'], tags: ['live'] },
+  { input: 'Song featuring A — Demo', core: 'song demo', featured: ['a'], tags: ['demo'] },
+  { input: 'Song ft. A (Remix)', core: 'song remix', featured: ['a'], tags: ['remix'] },
+  { input: 'Song ft. A [Live]', core: 'song live', featured: ['a'], tags: ['live'] },
+  { input: 'Song (Remix feat. A)', core: 'song remix', featured: ['a'], tags: ['remix'] },
+  { input: 'Song feat. Jay-Z', core: 'song', featured: ['jay z'] },
+  { input: '(Untitled)', core: 'untitled' },
+  { input: '!!!', core: '!!!' },
+  { input: 'がぎぐ', core: 'がぎぐ' },
+  { input: 'Song - Remastered Version', core: 'song' },
+  { input: 'Song - 2011 Remastered Version', core: 'song' },
+  { input: 'Song (Remastered Version 2011)', core: 'song' },
 ];
 
 describe('parseTitle', () => {
@@ -111,6 +130,12 @@ describe('normalizeText', () => {
     ['A+B', 'a and b'],
     ["Rock `n‘ Roll's", 'rock n rolls'],
     ['!!!', ''],
+    ['が', 'が'],
+    ['か', 'か'],
+    ['か\u3099', 'が'],
+    ['हिन्दी गीत', 'हिन्दी गीत'],
+    ['한글', '한글'],
+    ['Love ❤️', 'love'],
   ])('%s', (input, expected) => {
     expect(normalizeText(input)).toBe(expected);
   });
