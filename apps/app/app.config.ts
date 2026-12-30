@@ -17,5 +17,19 @@ export default (): ExpoConfig => ({
       backgroundColor: '#4C47D6',
     },
   },
-  plugins: ['expo-router', 'expo-secure-store', './plugins/withAndroidRelease.js'],
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    [
+      'expo-splash-screen',
+      {
+        // The `bg` tokens. Android only shows the middle two thirds of the 288 dp canvas.
+        backgroundColor: '#F6F6F9',
+        image: './assets/splash-light.png',
+        dark: { backgroundColor: '#0F1016', image: './assets/splash-dark.png' },
+        imageWidth: 256,
+      },
+    ],
+    './plugins/withAndroidRelease.js',
+  ],
 });
