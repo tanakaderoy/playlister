@@ -48,7 +48,7 @@ const WIDE_MIN_HEIGHT = 88;
 const ARROW_WIDTH = 24;
 
 const SKIP_LABEL = 'Skip this track';
-const OTHER_LABEL = 'Choose another match';
+const OTHER_LABEL = 'Other match for this track';
 const ACCEPT_LABEL = 'Use this match';
 const SEARCH_LABEL = 'Search for a match';
 
@@ -104,15 +104,9 @@ function StackedCard({
   const actionStyle = [styles.action, candidate && styles.fittedAction];
   return (
     <Card padding="lg">
-      {/* The chip and badge align themselves to the start of their parent. */}
+      {/* The badge aligns itself to the start of its parent. */}
       <View style={styles.header}>
-        <View>
-          {candidate ? (
-            <MatchStatusChip status="low" confidence={candidate.confidence} />
-          ) : (
-            <MatchStatusChip status="notFound" />
-          )}
-        </View>
+        <StatusChip candidate={candidate} />
         <View>
           <ServiceBadge service={target} size="sm" />
         </View>
@@ -192,6 +186,7 @@ function WideRow({
       <View style={styles.column}>
         <CandidateBlock source={source} target={target} candidate={candidate} />
       </View>
+      <StatusChip candidate={candidate} />
       <View style={styles.wideActions}>
         {textActions ? (
           <>
@@ -246,6 +241,19 @@ function WideRow({
           </>
         )}
       </View>
+    </View>
+  );
+}
+
+/** In a View of its own, because the chip aligns itself to the start of its parent. */
+function StatusChip({ candidate }: Pick<MatchReviewRowProps, 'candidate'>) {
+  return (
+    <View>
+      {candidate ? (
+        <MatchStatusChip status="low" confidence={candidate.confidence} />
+      ) : (
+        <MatchStatusChip status="notFound" />
+      )}
     </View>
   );
 }
