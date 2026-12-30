@@ -468,7 +468,7 @@ Phase details (each `step()` = one bounded network batch, then persist):
 
 Idempotency guards:
 - Before `createPlaylist`, call `findPlaylistsByName` again; if one now exists, use it (protects against crash after create but before persist).
-- On resume into `adding`/`removing` after an app restart (not after a plain pause), re-run `reading_target` first and rebuild the plan from the stored matches.
+- On resume into `adding`/`removing` after an app restart, or after a `network`, `timeout` or `upstream_error` failure (not after a plain pause), re-run `reading_target` first and rebuild the plan from the stored matches.
 
 Reinsert safety (Spotify): removing one duplicate deletes every occurrence of a track, so an interruption before the reinsert could lose it.
 - When a plan is stored, set `pendingReinserts = plan.reinserts`. `runJob` persists this before any DELETE. Drop each entry only after its reinsert succeeds.
@@ -506,6 +506,7 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, opts?: {
 }): Promise<T>;
 ```
 - Retries only `ProviderError` with `retryable: true` (`network`, `timeout`, `rate_limited`, `upstream_error` 5xx).
+- POST requests are retried only on `rate_limited` unless the caller opts in, because any other failure may hide a write that succeeded (roadmap D25).
 - Delay = `retryAfterMs` if present, else full jitter `random(0, min(maxMs, baseMs·2^attempt))`.
 - `rate_limited` with `retryAfterMs > 60 s` is not retried inline → job `paused` with `resumeAt`.
 
